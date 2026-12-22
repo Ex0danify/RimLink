@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 28 374 98" width="374" height="98">
+  <title>RimLink</title>
+  <style>
+    .t { fill: #18181b; }
+    .nut { fill: none; stroke: #16a34a; stroke-width: 5; stroke-linejoin: round; }
+    .bolt { fill: #16a34a; }
+    @media (prefers-color-scheme: dark) {
+      .t { fill: #e6edf3; } .nut { stroke: #4ade80; } .bolt { fill: #4ade80; }
+    }
+  </style>
+  <!-- wordmark: Montserrat ExtraBold (SIL OFL), dotless i's; the i dots are quick-release hex nuts -->
+  <text class="t" x="10" y="120" font-family="Montserrat" font-weight="800" font-size="100" letter-spacing="-3">rımlınk</text>
+  <polygon class="nut" points="78.9,48.0 72.9,58.4 60.9,58.4 54.9,48.0 60.9,37.6 72.9,37.6"/><circle class="bolt" cx="66.9" cy="48" r="3.2"/><polygon class="nut" points="237.0,48.0 231.0,58.4 219.0,58.4 213.0,48.0 219.0,37.6 231.0,37.6"/><circle class="bolt" cx="225.0" cy="48" r="3.2"/>
+</svg>
