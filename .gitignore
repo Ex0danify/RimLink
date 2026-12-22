@@ -1,0 +1,83 @@
+# Project specific
+wine/
+installer/
+hid-fanatecff/
+application/
+.local/
+.serena/
+.opencode/
+.claude/
+.junie/
+.idea/
+
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pytype/
+.pyre/
+.cache/
+
+# C extensions
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.env
+.env.*
+!.env.example
+
+# Packaging / build
+build/
+dist/
+develop-eggs/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+pip-wheel-metadata/
+
+# PyInstaller / Nuitka / cx_Freeze
+*.manifest
+*.spec
+*.build/
+*.dist/
+*.onefile-build/
+
+# Testing / coverage
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+.nox/
+.hypothesis/
+nosetests.xml
+*.cover
+
+# Logs
+*.log
+logs/
+
+# Qt generated files
+ui_*.py
+qrc_*.py
+*_rc.py
+moc_*.cpp
+moc_*
