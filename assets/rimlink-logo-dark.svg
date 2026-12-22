@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="8 28 374 98"
+   width="374"
+   height="98"
+   version="1.1"
+   id="svg2"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs2" />
+  <title
+     id="title1">RimLink</title>
+  <style
+     id="style1">
+    .t { fill: #e6edf3; }
+    .nut { fill: none; stroke: #4ade80; stroke-width: 5; stroke-linejoin: round; }
+    .bolt { fill: #4ade80; }
+  </style>
+  <!-- wordmark: Montserrat ExtraBold (SIL OFL), dotless i's; the i dots are quick-release hex nuts -->
+  <path
+     d="m 16.1,120 h 19 V 95.1 c 0,-9.5 5.3,-13.4 13,-13.4 1.4,0 2.6,0.1 4.3,0.3 V 64.9 c -8,0 -14.3,2.5 -18.2,7.4 V 65.8 H 16.1 Z m 41.099998,0 h 19 V 65.8 h -19 z m 28.299973,0 H 104.49997 V 93.1 c 0,-8.4 4,-12.1 9.6,-12.1 5.1,0 8.2,3.3 8.2,11.1 V 120 h 19 V 93.1 c 0,-8.4 4,-12.1 9.5,-12.1 5,0 8.2,3.3 8.2,11.1 V 120 h 19 V 89 c 0,-16.8 -9.3,-24.1 -21.9,-24.1 -7.8,0 -14.5,3.1 -18.8,8.5 -3.8,-5.8 -10.2,-8.5 -17.5,-8.5 -6.4,0 -12.1,2.2 -16.2,6.5 V 65.8 H 85.499971 Z m 101.500009,0 h 19 V 45.8 h -19 z m 28.29997,0 h 19 V 65.8 h -19 z m 28.29997,0 h 19 V 93.8 c 0,-9 4.7,-12.8 10.8,-12.8 5.5,0 8.9,3.3 8.9,11.1 V 120 h 19 V 89 c 0,-16.8 -9.7,-24.1 -22.4,-24.1 -6.9,0 -12.9,2.3 -17.2,6.8 v -5.9 h -18.1 z m 66.59993,0 h 19 v -13.3 l 5.7,-5.7 15.1,19 h 23 l -24.4,-31 22.5,-23.2 h -22.5 l -19.4,18.8 V 45.8 h -19 z"
+     id="text1"
+     class="t"
+    
+     aria-label="rımlınk" />
+  <polygon
+     class="nut"
+     points="78.9,48.0 72.9,58.4 60.9,58.4 54.9,48.0 60.9,37.6 72.9,37.6"
+     id="polygon1" />
+  <circle
+     class="bolt"
+     cx="66.9"
+     cy="48"
+     r="3.2"
+     id="circle1" />
+  <polygon
+     class="nut"
+     points="237.0,48.0 231.0,58.4 219.0,58.4 213.0,48.0 219.0,37.6 231.0,37.6"
+     id="polygon2" />
+  <circle
+     class="bolt"
+     cx="225.0"
+     cy="48"
+     r="3.2"
+     id="circle2" />
+</svg>

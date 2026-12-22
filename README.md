@@ -1,0 +1,38 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/rimlink-logo-dark.svg">
+    <img src="assets/rimlink-logo-light.svg" alt="RimLink" width="360">
+  </picture>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/status-under%20development-yellow" alt="Status: under development">
+  <img src="https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white" alt="Python 3">
+  <img src="https://img.shields.io/badge/Qt-6%20(PySide6)-41CD52?logo=qt&logoColor=white" alt="Qt 6 (PySide6)">
+  <img src="https://img.shields.io/badge/vibecoded%20with-Claude-D97757?logo=claude&logoColor=white" alt="Vibecoded with Claude">
+</p>
+
+# RimLink
+
+RimLink aims to bring the full Fanatec desktop experience to Linux: wheel base and rim
+settings, the tuning menu, pedals, profiles, rev and flag LEDs, wheel displays and in-game
+telemetry, as close to the official Windows app as possible.
+
+It builds on the [hid-fanatecff](https://github.com/gotzl/hid-fanatecff) kernel driver,
+which already handles force feedback and the basics. RimLink adds the rest as a native
+Python and Qt 6 application. It isn't a wrapper around the Windows app, and it doesn't use
+Wine.
+
+## Status
+
+**Under development.** There is nothing to install or try yet. The current work is a
+detailed specification of how the official app talks to the hardware, so the
+implementation can be written from scratch. Features will be enabled one by one once they
+have been tested on real hardware.
+
+## Disclaimer
+
+RimLink is an independent, unofficial project. It is not affiliated with, endorsed by or
+supported by Fanatec or Endor AG. "Fanatec" is used only to describe hardware
+compatibility; all trademarks belong to their owners. This repository contains no Fanatec
+software, code or data.
