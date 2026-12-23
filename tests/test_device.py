@@ -29,7 +29,8 @@ def test_virtual_base_is_decoded():
     decoder = Decoder(dev.descriptor)
     system = decoder.feed(dev.read(0))
     assert (system["base_type_name"], system["rim_id"], system["base_fw"]) == ("CSDDPLUS", 0x14, "2.12.3.2")
-    assert decoder.feed(dev.read(0)) == {"buttons": [], "x": 0x8000, "y": 0, "z": 0, "rz": 0}
+    assert decoder.feed(dev.read(0)) == {"buttons": [], "x": 0x8000, "y": 0, "z": 0, "rz": 0, "rx": 0,
+                                         "ry": 0, "slider": 0, "hat": 8}
     base.pressed = {1, 128}
     base.axes[0x30] = 100
     dev.update()

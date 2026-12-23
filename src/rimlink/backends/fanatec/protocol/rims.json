@@ -1,0 +1,1052 @@
+{
+ "1": {
+  "id": 2,
+  "code": "CSWRBMW",
+  "name": "ClubSport Steering BMW M3 GT2",
+  "caps": {
+   "none": [
+    "AnalogJoystick",
+    "RotaryEncoder",
+    "RevLeds",
+    "LedDisplay",
+    "RumbleMotors"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RumbleMotors",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "RotaryEncoder",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "RumbleMotors"
+   ]
+  }
+ },
+ "2": {
+  "id": 3,
+  "code": "CSWRFORM",
+  "name": "ClubSport Steering Wheel Formula V1",
+  "caps": {
+   "none": [
+    "AnalogJoystick",
+    "RotaryEncoder",
+    "RevLeds",
+    "LedDisplay",
+    "RumbleMotors"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RumbleMotors",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "RotaryEncoder",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "RumbleMotors"
+   ]
+  }
+ },
+ "3": {
+  "id": 4,
+  "code": "CSWRPORSCHE",
+  "name": "ClubSport Steering Porsche 918 RSR",
+  "caps": {
+   "none": [
+    "AnalogJoystick",
+    "RotaryEncoder",
+    "RevLeds",
+    "LedDisplay",
+    "RumbleMotors"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RumbleMotors",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "RotaryEncoder",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "RumbleMotors"
+   ]
+  }
+ },
+ "4": {
+  "id": 5,
+  "code": "CSWRUH",
+  "name": "ClubSport Steering Universal Hub",
+  "caps": {
+   "none": [
+    "RotaryEncoder",
+    "LedDisplay",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "RotaryEncoder",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible"
+   ]
+  }
+ },
+ "6": {
+  "id": 6,
+  "code": "CSWRUHX",
+  "name": "ClubSport Steering Universal Hub for Xbox One",
+  "caps": {
+   "none": [
+    "RotaryEncoder",
+    "LedDisplay",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible",
+    "IsXboxCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible",
+    "IsItmDisplayCapable",
+    "IsXboxCompatible"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "RotaryEncoder",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible",
+    "IsXboxCompatible"
+   ]
+  }
+ },
+ "7": {
+  "id": 7,
+  "code": "CSLRP1X",
+  "name": "CSL Steering Wheel P1 for Xbox One",
+  "caps": {
+   "none": [
+    "RevStripe",
+    "LedDisplay",
+    "IsXboxCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "IsRGBLedsSupported",
+    "RevStripe",
+    "LedDisplay",
+    "OLED",
+    "IsItmDisplayCapable",
+    "IsXboxCompatible"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "IsRGBLedsSupported",
+    "RevStripe",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsXboxCompatible"
+   ]
+  }
+ },
+ "8": {
+  "id": 8,
+  "code": "CSLRP1PS4",
+  "name": "CSL Steering Wheel P1 for PlayStation 4",
+  "caps": {
+   "none": [
+    "RevStripe",
+    "LedDisplay"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "IsRGBLedsSupported",
+    "RevStripe",
+    "LedDisplay",
+    "OLED",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "IsRGBLedsSupported",
+    "RevStripe",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons"
+   ]
+  }
+ },
+ "9": {
+  "id": 9,
+  "code": "CSLRMCL",
+  "name": "CSL Elite Steering Wheel McLaren GT3 V1.0",
+  "caps": {
+   "none": [
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedDisplay",
+    "IsXboxCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsItmDisplayCapable",
+    "IsXboxCompatible"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsXboxCompatible"
+   ]
+  }
+ },
+ "10": {
+  "id": 10,
+  "code": "CSWRFORMV2",
+  "name": "ClubSport Steering Wheel Formula V2",
+  "caps": {
+   "none": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "ThumbEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RumbleMotors",
+    "IsAdvancePaddleModuleCompatible",
+    "IsXboxCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "ThumbEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RumbleMotors",
+    "IsAdvancePaddleModuleCompatible",
+    "IsItmDisplayCapable",
+    "IsXboxCompatible"
+   ],
+   "PBMR": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "ThumbEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "RumbleMotors",
+    "IsAdvancePaddleModuleCompatible",
+    "IsXboxCompatible"
+   ]
+  }
+ },
+ "11": {
+  "id": 11,
+  "code": "CSLRMCLV1_1",
+  "name": "CSL Elite Steering Wheel McLaren GT3 V2",
+  "caps": {
+   "none": [
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedDisplay",
+    "IsXboxCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsItmDisplayCapable",
+    "IsXboxCompatible"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsXboxCompatible"
+   ]
+  }
+ },
+ "12": {
+  "id": 12,
+  "code": "PHUB",
+  "name": "Podium Hub",
+  "caps": {
+   "none": [
+    "RotaryEncoder",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "RotaryEncoder",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible"
+   ]
+  }
+ },
+ "14": {
+  "id": 21,
+  "code": "PSWBENT",
+  "name": "Podium Steering Wheel Bentley GT3",
+  "caps": {
+   "none": [
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ThumbEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsItmDisplayCapable"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "ThumbEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ThumbEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsItmDisplayCapable"
+   ]
+  }
+ },
+ "15": {
+  "id": 20,
+  "code": "PSWBMW",
+  "name": "Podium Steering Wheel BMW M4 GT3",
+  "caps": {
+   "none": [
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ThumbEncoder",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "ThumbEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ThumbEncoder",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons"
+   ]
+  }
+ },
+ "16": {
+  "id": 13,
+  "code": "DDRGT",
+  "name": "Fanatec Steering Wheel",
+  "caps": {
+   "none": [
+    "MultipleDPads",
+    "RevLeds",
+    "LedDisplay",
+    "OLED",
+    "IsTopLevelCollection2Used"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "MultipleDPads",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsItmDisplayCapable",
+    "IsTopLevelCollection2Used"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "MultipleDPads",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsTopLevelCollection2Used"
+   ]
+  }
+ },
+ "17": {
+  "id": 14,
+  "code": "CSLRUH",
+  "name": "CSL Steering Wheel Universal Hub",
+  "caps": {
+   "none": [
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedDisplay",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible"
+   ]
+  }
+ },
+ "18": {
+  "id": 15,
+  "code": "CSLRWRC",
+  "name": "CSL Elite Steering Wheel WRC",
+  "caps": {
+   "none": [
+    "RevStripe",
+    "LedDisplay",
+    "IsXboxCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "IsRGBLedsSupported",
+    "RevStripe",
+    "LedDisplay",
+    "OLED",
+    "IsItmDisplayCapable",
+    "IsXboxCompatible"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "IsRGBLedsSupported",
+    "RevStripe",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsXboxCompatible"
+   ]
+  }
+ },
+ "19": {
+  "id": 16,
+  "code": "CSSWBMWV2",
+  "name": "ClubSport Steering Wheel BMW V2",
+  "caps": {
+   "none": [
+    "AnalogJoystick",
+    "RotaryEncoder",
+    "RevLeds",
+    "LedDisplay",
+    "IsAdvancePaddleModuleCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsAdvancePaddleModuleCompatible",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "RotaryEncoder",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsAdvancePaddleModuleCompatible"
+   ]
+  }
+ },
+ "20": {
+  "id": 17,
+  "code": "CSSWRS",
+  "name": "ClubSport Steering Wheel RS",
+  "caps": {
+   "none": [
+    "AnalogJoystick",
+    "RotaryEncoder",
+    "RevLeds",
+    "LedDisplay",
+    "IsAdvancePaddleModuleCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsAdvancePaddleModuleCompatible",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "RotaryEncoder",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsAdvancePaddleModuleCompatible"
+   ]
+  }
+ },
+ "21": {
+  "id": 18,
+  "code": "CSUHV2",
+  "name": "ClubSport Universal Hub V2",
+  "caps": {
+   "none": [
+    "LedDisplay",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsButtonModuleCompatible",
+    "IsAdvancePaddleModuleCompatible"
+   ]
+  }
+ },
+ "22": {
+  "id": 19,
+  "code": "CSSWF1ESV2",
+  "name": "ClubSport Steering Wheel F1 Esports V2",
+  "caps": {
+   "none": [
+    "AnalogJoystick",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "RumbleMotors",
+    "IsAdvancePaddleModuleCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RumbleMotors",
+    "IsAdvancePaddleModuleCompatible",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "RumbleMotors",
+    "IsAdvancePaddleModuleCompatible"
+   ]
+  }
+ },
+ "23": {
+  "id": 20,
+  "code": "PSWBMW",
+  "name": "Podium Steering Wheel BMW M4 GT3",
+  "caps": {
+   "none": [
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ThumbEncoder",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "ThumbEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ThumbEncoder",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons"
+   ]
+  }
+ },
+ "24": {
+  "id": 22,
+  "code": "GTSWX",
+  "name": "Fanatec Steering Wheel",
+  "caps": {
+   "none": [
+    "BuiltInAnalogPaddle",
+    "RotaryEncoder",
+    "MultipleDPads",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsTopLevelCollection2Used"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "MultipleDPads",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsItmDisplayCapable",
+    "IsTopLevelCollection2Used"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "RotaryEncoder",
+    "MultipleDPads",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsTopLevelCollection2Used"
+   ]
+  }
+ },
+ "27": {
+  "id": 23,
+  "code": "CSSWPVGT",
+  "name": "CSL Elite Steering Wheel Porsche Vision GT",
+  "caps": {
+   "none": [
+    "MultiPositionSwitch",
+    "RotaryEncoder",
+    "ThumbEncoder",
+    "LedDisplay",
+    "OLED"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "ThumbEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "RotaryEncoder",
+    "ThumbEncoder",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons"
+   ]
+  }
+ },
+ "28": {
+  "id": 24,
+  "code": "CSSWFORMV3",
+  "name": "ClubSport Steering Wheel Formula V3",
+  "caps": {
+   "none": [
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "ThumbEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsAdvancePaddleModuleCompatible",
+    "IsXboxCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "ThumbEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsAdvancePaddleModuleCompatible",
+    "IsItmDisplayCapable",
+    "IsXboxCompatible"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "ThumbEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsAdvancePaddleModuleCompatible",
+    "IsXboxCompatible"
+   ]
+  }
+ },
+ "29": {
+  "id": 25,
+  "code": "CSLSWGT3",
+  "name": "CSL Steering Wheel GT3",
+  "caps": {
+   "none": [
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedDisplay",
+    "IsXboxCompatible"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsItmDisplayCapable",
+    "IsXboxCompatible"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "BuiltInAnalogPaddle",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons",
+    "IsXboxCompatible"
+   ]
+  }
+ },
+ "30": {
+  "id": 26,
+  "code": "WHEELHUB",
+  "name": "Wheel Hub",
+  "caps": {
+   "none": [
+    "LedDisplay"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons"
+   ]
+  }
+ },
+ "31": {
+  "id": 27,
+  "code": "ARCEE",
+  "name": "TrackSport Steering Wheel",
+  "caps": {
+   "none": [
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED"
+   ],
+   "PBME": [
+    "AnalogJoystick",
+    "MultiPositionSwitch",
+    "ToggleSwitch",
+    "RotaryEncoder",
+    "LedFlag",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "IsItmDisplayCapable"
+   ],
+   "PBMR": [
+    "MultiPositionSwitch",
+    "RevLeds",
+    "IsRGBLedsSupported",
+    "LedDisplay",
+    "OLED",
+    "RGBLedButtons"
+   ]
+  }
+ }
+}
