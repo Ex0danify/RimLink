@@ -1,6 +1,7 @@
 """Command line entry point."""
 import argparse
 import json
+import os
 import sys
 
 
@@ -146,6 +147,10 @@ def monitor(args):
 def run_app(args):
     import time
 
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        print("run RimLink as your own user, not with sudo", file=sys.stderr)
+        return 1
+
     from rimlink.backends.fanatec.service.runner import Runner
     from rimlink.core.broker import Broker, BrokerError
 
@@ -184,8 +189,11 @@ def virtual():
     from rimlink.backends.fanatec import sim
     from rimlink.backends.fanatec.sim import uhid
 
+    owner = os.environ.get("SUDO_UID")
     try:
-        uhid.run(sim.SimBase(), lambda data: print("written to the device: " + data.hex(" "), flush=True))
+        uhid.run(sim.SimBase(), lambda data: print("written to the device: " + data.hex(" "), flush=True),
+                 owner=int(owner) if owner else None,
+                 on_handed_over=lambda node: print("%s is readable for your user" % node, flush=True))
     except PermissionError:
         print("/dev/uhid needs root", file=sys.stderr)
         return 1

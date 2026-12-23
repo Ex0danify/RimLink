@@ -8,7 +8,7 @@ FLAGS = ("suv", "sdv", "elv", "erv", "ebrl", "ebrr")
 def initial():
     encoders = {"r%d%sv" % (number, side): False for number in range(1, 5) for side in "lr"}
     return {"serviceOnline": False, "connected": False, "baseName": "", "firmware": "", "rimName": "",
-            "hasAngle": False, "angle": 0, "maxAngle": 0, "lit": [], "joystick": [],
+            "hasAngle": False, "angle": 0, "maxAngle": 0, "lit": [], "joystick": [], "noPermission": False,
             **dict.fromkeys(FLAGS, False), **encoders}
 
 
@@ -21,7 +21,9 @@ def apply(state, topic, body):
             state["serviceOnline"] = True
         return
     state["serviceOnline"] = True
-    if topic == models.DEVICE_INFO:
+    if topic == models.ACCESS:
+        state["noPermission"] = bool(body.get("Denied"))
+    elif topic == models.DEVICE_INFO:
         state.update(connected=bool(body.get("IsConnected")), baseName=body.get("Name") or "",
                      firmware=body.get("WheelBaseFirmwareVersion") or "")
         if not state["connected"]:

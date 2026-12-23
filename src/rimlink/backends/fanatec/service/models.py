@@ -11,6 +11,7 @@ INPUTS = "HW_UI_SteeringInputs_GET"
 MPS = "HW_UI_SteeringMps_GET"
 JOYSTICK = "HW_UI_SteeringJoystick_GET"
 CHANGE = "HW_UI_SteeringChange_GET"
+ACCESS = "RL_UI_DeviceAccess_GET"  # our own, the original has nothing like it
 
 DEVICE_KEYS = (
     "Name DeviceID DeviceIDPedals DeviceIDShifter DeviceIDHandBrake WheelBaseType PedalsType ShifterType "

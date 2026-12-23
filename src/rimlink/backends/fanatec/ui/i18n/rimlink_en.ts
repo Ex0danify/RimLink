@@ -5,6 +5,7 @@
     <name></name>
     <message id="home"><source></source><translation>Home</translation></message>
     <message id="noDevice"><source></source><translation>No device found</translation></message>
+    <message id="noPermission"><source></source><translation>No permission to read the device</translation></message>
     <message id="noSteering"><source></source><translation>No steering wheel detected</translation></message>
     <message id="firmwareVersion"><source></source><translation>Firmware %1</translation></message>
     <message id="modelUnknown"><source></source><translation>Model not reported yet</translation></message>

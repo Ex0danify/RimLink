@@ -14,8 +14,8 @@ from ..service import models
 from . import state
 
 HERE = Path(__file__).parent
-TOPICS = (models.HEALTH, models.DEVICE_INFO, models.ANGLE, models.BUTTONS, models.JOYSTICK, models.CHANGE,
-          models.MPS)
+TOPICS = (models.HEALTH, models.ACCESS, models.DEVICE_INFO, models.ANGLE, models.BUTTONS, models.JOYSTICK,
+          models.CHANGE, models.MPS)
 
 
 class Bridge(QObject):

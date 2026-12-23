@@ -41,13 +41,15 @@ class Broker:
         config = ["listener %d 127.0.0.1" % self.port, "allow_anonymous false",
                   "password_file %s" % (folder / "passwd")]
         (folder / "mosquitto.conf").write_text("\n".join(config) + "\n")
-        self._process = subprocess.Popen([program, "-c", str(folder / "mosquitto.conf")],
-                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        with open(folder / "mosquitto.log", "wb") as output:
+            self._process = subprocess.Popen([program, "-c", str(folder / "mosquitto.conf")],
+                                             stdout=output, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + 5
         while not _listening(self.port):
             if self._process.poll() is not None or time.monotonic() > deadline:
+                said = (folder / "mosquitto.log").read_text(errors="replace").strip().splitlines()
                 self.stop()
-                raise BrokerError("Mosquitto did not start")
+                raise BrokerError("\n".join(["Mosquitto did not start", *said[-5:]]))
             time.sleep(0.05)
 
     def stop(self):

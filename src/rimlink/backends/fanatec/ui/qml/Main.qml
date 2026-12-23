@@ -51,7 +51,8 @@ Window {
                 Column {
                     Layout.fillWidth: true
                     Text {
-                        text: window.now.connected ? window.now.baseName : qsTrId("noDevice")
+                        text: window.now.connected ? window.now.baseName
+                              : window.now.noPermission ? qsTrId("noPermission") : qsTrId("noDevice")
                         color: "white"
                         font.pixelSize: 24
                         font.bold: true

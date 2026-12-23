@@ -78,6 +78,7 @@ class Service:
         self._publish = publish
         self.page = "home"
         self.base = None
+        self.denied = False
         self._sent = {}
 
     def device_added(self, key, device):
@@ -129,7 +130,13 @@ class Service:
         else:
             log.info("ignored action %s (read-only)", action)
 
+    def set_denied(self, denied):
+        """A device is there but we may not read it."""
+        self.denied = denied
+        self._send(models.ACCESS, {"Denied": denied})
+
     def publish_all(self):
+        self._send(models.ACCESS, {"Denied": self.denied}, force=True)
         self._publish_device(force=True)
         self._publish_angle(force=True)
         self._publish_rim(force=True)

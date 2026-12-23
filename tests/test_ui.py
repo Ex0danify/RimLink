@@ -56,7 +56,8 @@ def test_window_loads_without_warnings():
         app = QGuiApplication.instance() or QGuiApplication([])
         bridge = ui.Bridge()
         engine = ui.load(app, bridge)
-        bridge.apply(models.DEVICE_INFO, json.dumps({"IsConnected": True, "Name": "DD+ Wheel Base"}))
+        info = {"IsConnected": True, "Name": "DD+ Wheel Base", "WheelBaseFirmwareVersion": "2.12.3.2"}
+        bridge.apply(models.DEVICE_INFO, json.dumps(info))
         bridge.apply(models.JOYSTICK, json.dumps({"001": False, "205": True}))
         bridge.apply(models.ANGLE, json.dumps({"a": -90, "ma": 540}))
         app.processEvents()
@@ -64,4 +65,5 @@ def test_window_loads_without_warnings():
         del engine
     finally:
         qInstallMessageHandler(previous)
-    assert [m for m in messages if ".qml" in m] == []
+    # "QString::arg" shows up when a text has no translation to put the value into
+    assert [m for m in messages if ".qml" in m or "QString::arg" in m] == []

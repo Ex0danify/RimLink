@@ -1,16 +1,21 @@
 import json
+import logging
 import shutil
 import threading
 
 import pytest
 
 from rimlink.backends.fanatec import sim
+from rimlink.backends.fanatec.device import hidraw
 from rimlink.backends.fanatec.protocol import rims
 from rimlink.backends.fanatec.sdk.inputs import RimInputs
+from rimlink.backends.fanatec.sim import uhid
 from rimlink.backends.fanatec.service import models
 from rimlink.backends.fanatec.service.runner import Runner
 from rimlink.backends.fanatec.service.service import Service, steering_angle
-from rimlink.core.broker import Broker
+from rimlink.cli import main
+from rimlink.core import broker as broker_module
+from rimlink.core.broker import Broker, BrokerError
 from rimlink.core.bundle import Bundle
 from rimlink.core.bus import Bus
 
@@ -137,6 +142,46 @@ def test_unplug_reports_disconnected():
     service, _, _, sent = service_with_base()
     service.device_removed("sim")
     assert latest(sent, models.DEVICE_INFO)["IsConnected"] is False
+
+
+def test_a_denied_device_is_reported_once(monkeypatch, caplog):
+    def denied(_info):
+        raise PermissionError(13, "denied")
+
+    monkeypatch.setattr(hidraw, "find", lambda: [hidraw.DeviceInfo("/dev/hidraw9", 0x0020)])
+    monkeypatch.setattr(hidraw, "Hidraw", denied)
+    runner = Runner(18885)
+    with caplog.at_level(logging.WARNING):
+        runner._scan()
+        runner._scan()
+    assert runner.service.denied is True
+    assert len(caplog.records) == 1
+
+
+def test_run_refuses_root(monkeypatch, capsys):
+    monkeypatch.setattr("os.geteuid", lambda: 0, raising=False)
+    assert main(["run", "--sim", "--no-ui"]) == 1
+    assert "not with sudo" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(not shutil.which("mosquitto_passwd"), reason="Mosquitto not installed")
+def test_broker_failure_shows_what_mosquitto_said(tmp_path, monkeypatch):
+    fake = tmp_path / "mosquitto"
+    fake.write_text("#!/bin/sh\necho 'Unable to open pwfile' >&2\nexit 1\n")
+    fake.chmod(0o755)
+    passwd = shutil.which("mosquitto_passwd")
+    monkeypatch.setattr(broker_module.shutil, "which",
+                        lambda name, path=None: str(fake) if name == "mosquitto" else passwd)
+    with pytest.raises(BrokerError, match="Unable to open pwfile"):
+        Broker(port=18886).start()
+
+
+def test_virtual_nodes_are_found_by_name(tmp_path):
+    """Only our own nodes are handed over to the user."""
+    for name, hid_name in (("hidraw0", "Some Mouse"), ("hidraw1", uhid.NAME)):
+        (tmp_path / name / "device").mkdir(parents=True)
+        (tmp_path / name / "device" / "uevent").write_text("HID_NAME=%s\n" % hid_name)
+    assert uhid.nodes(tmp_path) == ["/dev/hidraw1"]
 
 
 @pytest.mark.skipif(not shutil.which("mosquitto_passwd"), reason="Mosquitto not installed")

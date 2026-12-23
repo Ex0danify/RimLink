@@ -28,6 +28,7 @@ class Runner:
         self._stopping = threading.Event()
         self._threads = []
         self._numbers = 0
+        self._denied = set()  # paths we already complained about
 
     def start(self):
         self.bus.start()
@@ -93,7 +94,7 @@ class Runner:
         if self.simulate:
             found = [] if self._open else [sim.SimTransport(sim.SimBase(), demo=True)]
         else:
-            found = [self._try_open(i) for i in hidraw.find() if i.path not in self._open]
+            found = self._open_new()
         for device in filter(None, found):
             path = device.info.path
             if not self.service.device_added(path, device):
@@ -106,12 +107,22 @@ class Runner:
             reader = threading.Thread(target=self._read, args=(path, device), name="reader", daemon=True)
             reader.start()
 
-    def _try_open(self, info):
-        try:
-            return hidraw.Hidraw(info)
-        except OSError as error:
-            log.warning("cannot open %s: %s", info.path, error.strerror)
-            return None
+    def _open_new(self):
+        devices, denied = [], set()
+        for info in hidraw.find():
+            if info.path in self._open:
+                continue
+            try:
+                devices.append(hidraw.Hidraw(info))
+            except PermissionError:
+                denied.add(info.path)
+                if info.path not in self._denied:
+                    log.warning("no permission to read %s (udev rule missing?)", info.path)
+            except OSError as error:  # gone again already
+                log.debug("cannot open %s: %s", info.path, error)
+        self._denied = denied
+        self.service.set_denied(bool(denied))
+        return devices
 
     def _read(self, path, device):
         while not self._stopping.is_set() and path in self._open:
