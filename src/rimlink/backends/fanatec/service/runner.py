@@ -12,19 +12,22 @@ from . import models
 from .service import Service
 
 SCAN_EVERY = 1.0  # seconds between looks for new devices
+WRITE_GAP = 0.001  # seconds between two reports to a device
 log = logging.getLogger(__name__)
 
 
 class Runner:
-    def __init__(self, port, simulate=False, record=None):
+    def __init__(self, port, simulate=False, record=None, folder=None):
         self.events = queue.Queue()
         self.simulate = simulate
         self.recorder = DeviceLog(record) if record else None
         self.bus = Bus("pub_client", [models.IN_TOPIC], self._received,
                        lambda: self.events.put(("connected",)), port,
                        will=(models.HEALTH, {"Status": "offline"}))
-        self.service = Service(self._publish)
+        self.service = Service(self._publish, self._send, folder)
         self._open = {}  # path -> (number, device)
+        self._outboxes = {}  # path -> queue of its writer, None ends it
+        self._writers = []
         self._stopping = threading.Event()
         self._threads = []
         self._numbers = 0
@@ -43,9 +46,16 @@ class Runner:
             thread.join(2)
         self.bus.publish(models.HEALTH, {"Status": "offline"})
         self.bus.stop()
+        for outbox in self._outboxes.values():
+            outbox.put(None)
+        for thread in self._writers:
+            thread.join(2)
         for _, device in self._open.values():
             device.close()
         return self.recorder.close() if self.recorder else None
+
+    def _send(self, path, report):
+        self._outboxes[path].put(report)
 
     def _publish(self, topic, body):
         text = self.bus.publish(topic, body)
@@ -83,10 +93,21 @@ class Runner:
                 if self.recorder:
                     self.recorder.record(number, device.info, data)
                 self.service.report(path, data)
+        elif kind == "written":
+            path, device, data, t, error = args
+            number, current = self._open.get(path, (None, None))
+            if current is not device:  # unplugged
+                return
+            if error:
+                log.warning("cannot write to %s: %s", path, error)
+                self.service.write_failed(path)
+            elif self.recorder:
+                self.recorder.sent(number, device.info, data, t)
         elif kind == "gone":
             path = args[0]
             entry = self._open.pop(path, None)
             if entry:
+                self._outboxes.pop(path).put(None)
                 entry[1].close()
                 self.service.device_removed(path)
 
@@ -97,7 +118,9 @@ class Runner:
             found = self._open_new()
         for device in filter(None, found):
             path = device.info.path
+            outbox = self._outboxes[path] = queue.Queue()
             if not self.service.device_added(path, device):
+                del self._outboxes[path]
                 device.close()
                 continue
             self._numbers += 1
@@ -106,6 +129,10 @@ class Runner:
                 self.recorder.device(self._numbers, device.info, device.descriptor)
             reader = threading.Thread(target=self._read, args=(path, device), name="reader", daemon=True)
             reader.start()
+            writer = threading.Thread(target=self._write, args=(path, device, outbox), name="writer",
+                                      daemon=True)
+            self._writers.append(writer)
+            writer.start()
 
     def _open_new(self):
         devices, denied = [], set()
@@ -113,7 +140,7 @@ class Runner:
             if info.path in self._open:
                 continue
             try:
-                devices.append(hidraw.Hidraw(info))
+                devices.append(hidraw.Hidraw(info, write=True))
             except PermissionError:
                 denied.add(info.path)
                 if info.path not in self._denied:
@@ -133,3 +160,13 @@ class Runner:
                 return
             if data:
                 self.events.put(("report", path, data))
+
+    def _write(self, path, device, outbox):
+        while (data := outbox.get()) is not None:
+            t, error = time.time(), None
+            try:
+                device.write(data)
+            except OSError as problem:
+                error = problem
+            self.events.put(("written", path, device, data, t, error))
+            time.sleep(WRITE_GAP)

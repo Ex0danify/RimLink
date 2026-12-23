@@ -1,4 +1,5 @@
 """The message bodies, with the key names of the original."""
+from ..protocol import tuning
 from ..protocol.devices import BaseType
 
 IN_TOPIC = "UI_HW_FanatecService_POST"
@@ -11,8 +12,11 @@ INPUTS = "HW_UI_SteeringInputs_GET"
 MPS = "HW_UI_SteeringMps_GET"
 JOYSTICK = "HW_UI_SteeringJoystick_GET"
 CHANGE = "HW_UI_SteeringChange_GET"
+TUNING = "HW_UI_TuningsSettings_GET"
+TORQUE = "HW_UI_MaxTorque_GET"
 ACCESS = "RL_UI_DeviceAccess_GET"  # our own, the original has nothing like it
 PARTS = "RL_UI_RimParts_GET"  # our own too, what the attached rim has on it
+TUNING_STATUS = "RL_UI_TuningStatus_GET"  # our own
 
 DEVICE_KEYS = (
     "Name DeviceID DeviceIDPedals DeviceIDShifter DeviceIDHandBrake WheelBaseType PedalsType ShifterType "
@@ -25,6 +29,11 @@ DEVICE_KEYS = (
 DRIVER_KEYS = ("FirmwareVersionUsbHandbrake FirmwareVersionUsbShifter FirmwareVersionUsbPedals "
                "FirmwareVersionWheelBaseWQR FirmwareVersionWheelRimButtonModule "
                "FirmwareVersionSteeringWheelHub AppVersion IsFirmwareVersionUpdateAvailable").split()
+STANDARD_SETTINGS = "SEN FFB NDP FUL DRI FFS".split()
+OTHER_BYTES = {"CPC": 26, "BPC": 25, "TPC": 27, "ROT": 24, "BIL": 23}
+# always false in the original
+UNUSED_FLAGS = ("IsTestBaseRevLedVisible IsCalMotorSensorVisible IsOnHighTorqueMode IsWheelBasePodiumDD "
+                "IsControlsEnabled IsBaseRevStripeDisabled IsWheelRimConnected").split()
 PADDLES = "btR cbpR hbR apR btL cbpL hbL apL".split()
 
 # only the ClubSport DD+ values are confirmed by a capture of the original app
@@ -60,3 +69,29 @@ def device_info(app_version, system=None, connected=True):
 
 def driver_version(info):
     return {"DriverVersion": info["PCDriverVersion"], **{key: info[key] for key in DRIVER_KEYS}}
+
+
+def tuning_model(menu=None, report=None, base_type=None, unlocked=False, has_rim=False):
+    model = {"SimplifiedMode": False, "BaseTypeID": None, "StandardTuningSettings": [],
+             "AdvancedTuningSettings": []}
+    if menu is None or report is None:
+        return model
+    standard = tuning.is_standard(report)
+    visible = menu.names(standard)
+    values = {"UserIndex": tuning.setup_of(report, menu), "BRF": report[15]}
+    for name in STANDARD_SETTINGS if standard else tuning.SETTINGS:
+        low, high, step = tuning.limits(name, menu, standard)
+        prefix = "Sen" if name == "SEN" else name
+        values[name] = min(tuning.decode(name, report, menu), high) if name == "SEN" else (
+            tuning.decode(name, report, menu))
+        values["Is%sVisible" % name] = name in visible
+        values["Is%sEnabled" % name] = name in visible and unlocked
+        if name != "FFS":
+            values.update({prefix + "Min": low, prefix + "Max": high, name + "TickerFrequency": step})
+    if not standard:
+        values.update({name: report[at] for name, at in OTHER_BYTES.items()}, FFSUI=values["FFS"],
+                      HasWheelBaseTuningMenu=True, IsMaxTorqueVisible=has_rim,
+                      **dict.fromkeys(UNUSED_FLAGS, False))
+    model.update({"SimplifiedMode": standard, "BaseTypeID": "FS_WHEEL_BASETYPE_" + base_type.name,
+                  "StandardTuningSettings" if standard else "AdvancedTuningSettings": [values]})
+    return model
