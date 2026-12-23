@@ -1,0 +1,2 @@
+# cmd.exe needs CRLF, also in the ZIP download
+*.bat text eol=crlf

@@ -81,3 +81,5 @@ qrc_*.py
 *_rc.py
 moc_*.cpp
 moc_*
+# capture results
+captures/

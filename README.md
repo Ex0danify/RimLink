@@ -25,10 +25,16 @@ Wine.
 
 ## Status
 
-**Under development.** There is nothing to install or try yet. The current work is a
+**Under development.** There is no Linux app to install or try yet. The current work is a
 detailed specification of how the official app talks to the hardware, so the
 implementation can be written from scratch. Features will be enabled one by one once they
 have been tested on real hardware.
+
+## Help wanted: hardware captures
+
+If you own Fanatec hardware and still run Windows, the capture tool records what the official
+app does while you follow its steps. The tool itself changes nothing, but many steps ask you to
+change settings, so back them up first: see [docs/capture.md](docs/capture.md).
 
 ## Disclaimer
 
