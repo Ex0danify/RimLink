@@ -19,6 +19,8 @@ class SystemReport:
     pedals_fw: str
     fullforce: bool
     torque_level: int
+    boost_kit: bool
+    max_torque: float  # Nm, 0 if the base does not tell
 
     @property
     def base_type_name(self) -> str:
@@ -31,7 +33,7 @@ class SystemReport:
 
 def parse(data: bytes) -> SystemReport | None:
     """-> None if this is not a system report."""
-    if len(data) < 56 or data[0] != 0xFF or data[1] != 0x08:
+    if len(data) < 59 or data[0] != 0xFF or data[1] != 0x08:
         return None
 
     def version(at):
@@ -52,4 +54,6 @@ def parse(data: bytes) -> SystemReport | None:
         pedals_fw=version(40),
         fullforce=data[49] == 2,
         torque_level=data[55] & 0x0F,
+        boost_kit=BaseType.GTDDPRO <= base <= BaseType.MIATAPS and data[53] == 7,
+        max_torque=data[57] + data[58] / 100,
     )
