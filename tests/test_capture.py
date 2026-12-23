@@ -113,6 +113,8 @@ def test_session_with_usb(tmp_path, monkeypatch, capsys):
     def tester(prompt, broker, log):
         if "accept" in prompt:
             return "yes"
+        if "SELECT ALL" in prompt:
+            broker.publish("UI_HW_FanatecService_POST", log_settings(Info=True, Message=True))
         if "Type 'yes' to do" in prompt:
             return "yes"
         if prompt.strip().startswith("Do it now"):
@@ -127,7 +129,8 @@ def test_session_with_usb(tmp_path, monkeypatch, capsys):
     assert b.manifest["system_reports"][0]["base_type_name"] == "CSLDD"
     assert {h["pid"] for h in b.hid} == {"0x0020"} and len(b.hid) == 2
     assert b.mqtt and "XYZ999" not in json.dumps(b.mqtt)
-    assert list(b.logs.values()) == ["new line\n" * len(b.mqtt)]
+    replies = [m for m in b.mqtt if m["topic"] == "HW_UI_DeviceInfo_GET"]
+    assert list(b.logs.values()) == ["new line\n" * len(replies)] and b.manifest["debug_logging"]
     assert [s["event"] for s in b.steps if s["step"] == "C-04"] == ["start", "done"]
     assert [s["event"] for s in b.steps if s["step"] == "C-01"] == ["start", "done"]
     assert "HW_UI_DeviceInfo_GET" in b.summary()
@@ -143,14 +146,52 @@ def test_motor_step_needs_consent_and_quit_saves(tmp_path, monkeypatch):
     replies = iter(["yes", "CSL DD", "", "", "", "", "move", "", "", ""])
 
     def tester(prompt, broker, log):
+        if "SELECT ALL" in prompt:
+            return "c"
         try:
             return next(replies)
         except StopIteration:
             raise KeyboardInterrupt from None
 
     b = run(tmp_path, monkeypatch, ["--sessions", "I"], tester)
-    assert [(s["step"], s["event"]) for s in b.steps][:2] == [("I-01", "skip"), ("I-02", "start")]
+    assert [(s["step"], s["event"]) for s in b.steps if s["step"].startswith("I-")][:2] == [
+        ("I-01", "skip"), ("I-02", "start")]
     assert b.manifest["hardware"]["base"] == "CSL DD" and not b.manifest["usb"]
+    assert not b.manifest["debug_logging"]
+    assert "full app logging was not switched on" in b.manifest["warnings"]
+
+
+def log_settings(**categories):
+    return json.dumps({"Action": "LogLevelSettings", "Message": json.dumps(categories)})
+
+
+def test_full_logging_is_asked_until_the_app_confirms_it():
+    prompts = []
+    sent = iter([None, log_settings(Info=True, XML=False), log_settings(Info=True, XML=True)])
+
+    def ask(prompt):
+        prompts.append(prompt)
+        payload = next(sent)
+        if payload:
+            r.messages.append((0, "UI_HW_FanatecService_POST", payload.encode()))
+        return ""
+
+    r = runner.Runner(ask=ask, say=lambda *_: None, sleep=lambda _: None)
+    r.require_logging()
+    assert len(prompts) == 3 and r.logging_on
+    assert [e["event"] for e in r.events] == ["start", "done"]
+
+
+def test_rotated_log_keeps_only_what_is_new(tmp_path):
+    name = tmp_path / "OneFanatecLog-2026-12-23.log"
+    name.write_text("old\n")
+    tail = host.LogTail(tmp_path)
+    name.write_text("old\nfirst\n")
+    name.rename(tmp_path / "OneFanatecLog-2026-12-23_1.log")  # the app rotates a full file away
+    name.write_text("2nd\n")
+    warnings = []
+    logs = tail.collect(Redactor(names=[]), warnings)
+    assert sorted(logs.values()) == ["2nd\n", "first\n"] and not warnings
 
 
 @pytest.mark.parametrize("interval", [0.05])
@@ -268,7 +309,7 @@ def test_each_task_gets_a_screen_with_the_checklist():
     replies = iter(["", "", "", "s"])  # do the first, skip the second, finish at the third
     r = runner.Runner(ask=lambda _: next(replies, "q"), say=lambda *_: None, sleep=lambda _: None,
                       screen=Screen(console))
-    r.walk([{"id": "C", "title": "Steering", "before": "", "steps": steps}], only=["C"])
+    r.walk([{"id": "C", "title": "Steering", "before": "", "steps": steps}], only=["C"], setup=False)
     last = console.export_text().split("RimLink capture")[-1]
     assert "C: Steering  (section 1 of 1)" in last
     assert "[x] C-01" in last and "[-] C-02" in last and " >  C-03" in last

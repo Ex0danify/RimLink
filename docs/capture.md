@@ -27,7 +27,10 @@ The tool does not put anything back. Before you start:
 
 1. Start the Fanatec app.
 2. Double-click `capture.bat`. With USBPcap: right-click it, "Run as administrator".
-3. Follow the prompts. Each step tells you what to do in the official app.
+3. **First step, required:** in the Fanatec app open Settings, then LOG SETTINGS, and tick
+   SELECT ALL. Without this the app logs next to nothing. **Set it back when you are done** (untick,
+   or DEFAULT LOG SETTINGS): the app's log files grow quickly while everything is on.
+4. Follow the prompts. Each step tells you what to do in the official app.
    - `s` skips a step, `q` finishes and saves. You can stop at any time.
    - Ordinary setting changes start with Enter. Steps marked as changing stored settings (tuning
      values, profiles, calibration modes) need you to type `yes`, steps that move the motor `move`.
@@ -59,7 +62,7 @@ from other USB devices (the next run also removes it).
 This is everything the tool can ask you to do, so you can decide beforehand what to skip.
 **ordinary** steps start with Enter, **stored** steps need `yes`, **motor** steps need `move`,
 **optional** steps only appear with `--include-optional` and need `yes`. With USB recording there
-is one extra first step: set the clutch bite point to 37 (needs `yes`).
+is one more step before the sections: set the clutch bite point to 37 (needs `yes`).
 
 At `[wait 30 s]` the tool counts down by itself, beeps and carries on; Ctrl+C stops only that wait.
 Do what is written before it first, then press Enter to start the countdown.
