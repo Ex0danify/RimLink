@@ -10,7 +10,7 @@ readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
-dependencies = ["dpkt>=1.9.8,<2", "paho-mqtt>=2,<3", "PyYAML>=6,<7"]
+dependencies = ["dpkt>=1.9.8,<2", "paho-mqtt>=2,<3", "PyYAML>=6,<7", "rich>=13"]
 
 [project.optional-dependencies]
 test = ["pytest"]

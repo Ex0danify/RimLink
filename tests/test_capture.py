@@ -1,5 +1,6 @@
 """End to end without Windows: fake MQTT client, synthetic USB capture, scripted tester."""
 import importlib.util
+import io
 import json
 import re
 import struct
@@ -8,9 +9,11 @@ from pathlib import Path
 
 import dpkt
 import pytest
+from rich.console import Console
 
 from rimlink import cli
 from rimlink.backends.fanatec.capture import host, runner, usbpcap
+from rimlink.backends.fanatec.capture.screen import Screen
 from rimlink.core.bundle import Bundle
 from rimlink.core.redact import Redactor
 
@@ -254,3 +257,17 @@ def test_every_wait_in_the_step_list_is_one_the_tool_runs():
         for step in session["steps"]:
             rest = runner.WAIT.sub("", step["action"])
             assert not re.search(r"wait|\d+ (seconds|minutes)", rest), step["id"]
+
+
+def test_each_task_gets_a_screen_with_the_checklist():
+    console = Console(record=True, width=60, file=io.StringIO())
+    steps = [{"id": "C-0%d" % n, "tier": "P", "action": "Task %d, described at some length. " % n * 3,
+              "ask": []} for n in (1, 2, 3)]
+    replies = iter(["", "", "", "s"])  # do the first, skip the second, finish at the third
+    r = runner.Runner(ask=lambda _: next(replies, "q"), say=lambda *_: None, sleep=lambda _: None,
+                      screen=Screen(console))
+    r.walk([{"id": "C", "title": "Steering", "before": "", "steps": steps}], only=["C"])
+    last = console.export_text().split("RimLink capture")[-1]
+    assert "C: Steering  (section 1 of 1)" in last
+    assert "[x] C-01" in last and "[-] C-02" in last and " >  C-03" in last
+    assert max(map(len, last.splitlines())) <= 60  # a long task is cut: one line each

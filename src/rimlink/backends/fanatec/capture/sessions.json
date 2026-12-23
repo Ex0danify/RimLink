@@ -9,13 +9,13 @@
     {
      "id": "A-01",
      "tier": "P",
-     "action": "Plug in the wheel base with your rim attached, power it on, wait 60 seconds",
+     "action": "Plug in the wheel base with your rim attached and power it on [wait 60 s]",
      "ask": []
     },
     {
      "id": "A-02",
      "tier": "P",
-     "action": "Open the Fanatec app and stay on the Home page for 30 seconds",
+     "action": "Open the Fanatec app on the Home page and stay there [wait 30 s]",
      "ask": []
     },
     {
@@ -27,7 +27,7 @@
     {
      "id": "A-04",
      "tier": "P",
-     "action": "Do nothing for 60 seconds",
+     "action": "[wait 60 s]",
      "ask": []
     },
     {
@@ -217,7 +217,7 @@
     {
      "id": "E-06",
      "tier": "P",
-     "action": "Switch global LED output off, wait 30 seconds, switch it on",
+     "action": "Switch global LED output off [wait 30 s] Switch global LED output on again",
      "ask": [
       "Did the LEDs go dark, or keep their last state?"
      ]
@@ -374,13 +374,13 @@
     {
      "id": "J-05",
      "tier": "P",
-     "action": "Quit the game and wait 30 seconds",
+     "action": "Quit the game [wait 30 s]",
      "ask": []
     },
     {
      "id": "J-06",
      "tier": "P",
-     "action": "10 minutes after the lap, trigger a flag or the rev LEDs again",
+     "action": "[wait 600 s after J-02] Trigger a flag or the rev LEDs again (restart the game if needed)",
      "ask": []
     }
    ]
@@ -417,7 +417,7 @@
     {
      "id": "K-05",
      "tier": "C",
-     "action": "While driving a car that has a bound profile, load another profile by hand, wait 30 seconds, save",
+     "action": "While driving a car that has a bound profile, load another profile by hand [wait 30 s] Save",
      "ask": [
       "Did your manually chosen profile stay loaded?"
      ]
@@ -438,13 +438,13 @@
     {
      "id": "L-01",
      "tier": "P",
-     "action": "With the steering wheel page open, take the rim off and wait 10 seconds",
+     "action": "With the steering wheel page open, take the rim off [wait 10 s]",
      "ask": []
     },
     {
      "id": "L-02",
      "tier": "P",
-     "action": "Attach the second rim, wait 20 seconds, run the LED tests again",
+     "action": "Attach the second rim [wait 20 s] Run the LED tests again",
      "ask": [
       "Which LEDs does the second rim have, and did they light up?"
      ]
@@ -465,7 +465,7 @@
     {
      "id": "M-02",
      "tier": "P",
-     "action": "With the app on Home, unplug the base, wait 10 seconds, plug it in, start the game",
+     "action": "With the app on Home, unplug the base [wait 10 s] Plug it in and start the game",
      "ask": [
       "Did the LEDs work in the game after replugging?"
      ]

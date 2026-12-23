@@ -7,7 +7,7 @@ where py >nul 2>nul && (set PY=py -3) || (set PY=python)
 set VPY=.venv\Scripts\python.exe
 if not exist %VPY% %PY% -m venv .venv
 rem install only when something is missing, so later starts work offline
-%VPY% -c "import rimlink, dpkt, paho.mqtt.client, yaml" 2>nul || %VPY% -m pip install --quiet --disable-pip-version-check -e . || goto failed
+%VPY% -c "import rimlink, dpkt, paho.mqtt.client, rich, yaml" 2>nul || %VPY% -m pip install --quiet --disable-pip-version-check -e . || goto failed
 %VPY% -m rimlink capture --out captures %*
 pause
 exit /b

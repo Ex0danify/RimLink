@@ -15,7 +15,7 @@ The tool does not put anything back. Before you start:
 
 - Windows with the Fanatec app **1.7.2.3** installed and working.
 - [Python 3.14](https://www.python.org/downloads/) (3.12 or newer works). The first start downloads the
-  libraries the tool needs (paho-mqtt, dpkt, PyYAML) into a `.venv` folder next to it, so it needs
+  libraries the tool needs (paho-mqtt, dpkt, PyYAML, rich) into a `.venv` folder next to it, so it needs
   an internet connection once.
 - This repository.
 - Optional but very helpful: [USBPcap](https://desowin.org/usbpcap/) (reboot after installing).

@@ -1,6 +1,8 @@
 """The guided session: start the recorders, walk through the steps, write the bundle."""
 import datetime
 import json
+import math
+import re
 import signal
 import tempfile
 import time
@@ -14,6 +16,7 @@ from rimlink.core.mqtt import Subscriber
 from rimlink.core.redact import Redactor
 
 from . import host, usbpcap
+from .screen import Screen
 
 INTRO = """
 RimLink capture: records what the official Fanatec app does while you use it.
@@ -41,12 +44,17 @@ Safety rules:
    the power switch, force feedback set low (20) first.
  * Note your current settings or back up %PUBLIC%\\Fanatec\\OneFanatec before steps that change them.
 """
-TIERS = {"P": "normal use", "M": "MOVES THE MOTOR", "C": "changes stored settings", "S": "optional"}
+TIERS = {"P": "ordinary step", "M": "MOVES THE MOTOR", "C": "changes stored settings", "S": "optional"}
+SETTLE_SECONDS = 3  # the app's replies can trail the tester; keep them inside the step
+WAIT = re.compile(r"\[wait (\d+) s(?: after ([\w-]+))?\]")  # as written in the step tables
 CONFIRM = {"M": "move", "C": "yes", "S": "yes"}
 SYNC_FRAME = bytes.fromhex("01f80901170125")
 SYNC_STEP = {"id": "S0-SYNC", "tier": "C", "ask": [],
              "action": "Set the clutch bite point to exactly 37 in the app (note the old value first). "
                        "This checks that the USB capture works. Skip if your rim has no clutch paddles."}
+
+
+SYNC_SECTION = {"id": "USB", "title": "Check the USB recording", "before": "", "steps": [SYNC_STEP]}
 
 
 def load_sessions():
@@ -58,10 +66,17 @@ class Stop(Exception):
     pass
 
 
+def show_in_place(text):
+    print("\r" + text, end="", flush=True)
+
+
 class Runner:
-    def __init__(self, ask=input, say=print, clock=time.time, include_optional=False):
-        self._ask, self.say, self.clock = ask, say, clock
+    def __init__(self, ask=input, say=print, clock=time.time, include_optional=False, sleep=time.sleep,
+                 tick=show_in_place, screen=None):
+        self._ask, self.say, self.clock, self.sleep, self.tick = ask, say, clock, sleep, tick
         self.include_optional = include_optional
+        self.screen, self.sections, self.section = screen, [], None
+        self.declined, self.notes = set(), []  # sections answered with "n"; warnings to keep in view
         self.events = []
         self.messages = []  # filled by the MQTT thread
 
@@ -77,50 +92,111 @@ class Runner:
             entry["text"] = text
         self.events.append(entry)
 
+    def wait(self, sid, seconds, after=None):
+        """Count down while recording goes on; Ctrl+C ends this wait only, not the session."""
+        if after:  # measured from the end of an earlier step, if that one was done
+            done = [e["t"] for e in self.events if e["step"] == after and e["event"] == "done"]
+            if done:
+                seconds = max(0, seconds - (self.clock() - done[-1]))
+        end = self.clock() + seconds
+        try:
+            while (left := end - self.clock()) > 0:
+                self.tick("  recording, %d:%02d left (Ctrl+C = stop waiting) " % divmod(math.ceil(left), 60))
+                self.sleep(min(1.0, left))
+        except KeyboardInterrupt:
+            self.mark(sid, "cut", "wait stopped %d s early" % (end - self.clock()))
+            self.say("\n  stopped waiting")
+        else:
+            self.say("\a\n  time is up")  # with a bell: the tester may be at the wheel
+
+    def listed(self, section):
+        return [s for s in section["steps"] if s["tier"] != "S" or self.include_optional]
+
+    def draw(self, current=None):
+        """A fresh screen with the checklist of the running section; nothing without a screen."""
+        if not (self.screen and self.section):
+            return
+        state = {e["step"]: e["event"] for e in self.events if e["event"] in ("done", "skip")}
+        for section in self.sections:
+            if section["id"] in self.declined:
+                state[section["id"]] = "skip"
+            elif all(s["id"] in state for s in self.listed(section)):
+                state[section["id"]] = "done"
+        steps = [(s["id"], WAIT.sub(r"(wait \1 s)", s["action"])) for s in self.listed(self.section)]
+        self.screen.show(self.sections, self.section, steps, state, current, self.notes,
+                         len(self.messages))
+
     def step(self, step):
         sid, tier = step["id"], step["tier"]
         if tier == "S" and not self.include_optional:
             return
-        self.say("\n[%s] (%s)\n  %s" % (sid, TIERS[tier], step["action"]))
-        need = CONFIRM.get(tier)
-        prompt = ("  Type '%s' to do this step, Enter to skip it, q to finish: " % need if need
-                  else "  Enter = start, s = skip, q = finish: ")
-        reply = self.ask(prompt).lower()
-        if reply == "q":
-            raise Stop
-        if (reply != need) if need else (reply == "s"):
-            self.mark(sid, "skip")
-            return
+        self.draw(sid)
+        pieces = WAIT.split(step["action"])  # text, seconds, after, text, ...
+        texts = [t.strip() for t in pieces[::3]]
+        waits = list(zip(pieces[1::3], pieces[2::3], strict=True))
+        unattended = tier == "P" and not any(texts)
+        shown = "Don't touch anything." if unattended else WAIT.sub(r"(wait \1 s)", step["action"])
+        self.say("\n[%s] (%s)\n  %s" % (sid, TIERS[tier], shown))
+        if not unattended:
+            need = CONFIRM.get(tier)
+            prompt = ("  Type '%s' to do this step, Enter to skip it, q to finish: " % need if need
+                      else "  Enter = start, s = skip, q = finish: ")
+            reply = self.ask(prompt).lower()
+            if reply == "q":
+                raise Stop
+            if (reply != need) if need else (reply == "s"):
+                self.mark(sid, "skip")
+                return
         before = len(self.messages)
         self.mark(sid, "start")
-        self.ask("  Do it now, wait 3 seconds, then press Enter: ")
+        for i, text in enumerate(texts):
+            if text and waits:
+                self.say("  Now: " + text)
+            if text:  # the tester says when a wait may begin; after it the tool carries on alone
+                self.ask("  Do it now, then press Enter to start the %s s countdown: " % waits[i][0]
+                         if i < len(waits) else "  Do it now. Press Enter when done: ")
+            if i < len(waits):
+                self.wait(sid, int(waits[i][0]), waits[i][1])
+        if texts[-1]:  # ends with something the tester did: give the app time to answer
+            self.say("  one moment, still recording ...")
+            self.sleep(SETTLE_SECONDS)
         self.mark(sid, "done")
         self.say("  recorded %d app messages" % (len(self.messages) - before))
-        for question in step["ask"] + ["Anything unexpected?"]:
+        # a step that ends with a wait carries on by itself; remarks are asked for at the end
+        for question in step["ask"] + (["Anything unexpected?"] if texts[-1] else []):
             answer = self.ask("  %s (Enter = nothing to report): " % question)
             if answer:
                 self.mark(sid, "answer", "%s -> %s" % (question, answer))
 
     def walk(self, sessions, only=None, sync=False):
+        self.sections = [SYNC_SECTION] * sync + [s for s in sessions if not only or s["id"] in only]
         try:
-            if sync:
-                self.step(SYNC_STEP)
-            for s in sessions:
-                if only and s["id"] not in only:
-                    continue
-                self.say("\n=== %s: %s ===" % (s["id"], s["title"]))
+            for s in self.sections:
+                self.section = s
+                self.draw()
+                if not self.screen:
+                    self.say("\n=== %s: %s ===" % (s["id"], s["title"]))
                 if s.get("before"):
                     self.say(s["before"])
-                if not only:
+                if not only and s is not SYNC_SECTION:
                     reply = self.ask("Run this section? [Y/n, q = finish]: ").lower()
                     if reply == "q":
                         break
                     if reply == "n":
+                        self.declined.add(s["id"])
                         continue
+                elif self.screen and s.get("before"):  # the first step's screen would wipe the note
+                    self.ask("Press Enter to continue: ")
                 for step in s["steps"]:
                     self.step(step)
         except (Stop, KeyboardInterrupt):
             self.say("\nFinishing and saving.")
+        try:
+            remark = self.ask("\nAnything else you noticed during the session? (Enter = no): ")
+            if remark:
+                self.mark("end", "answer", remark)
+        except (Stop, KeyboardInterrupt):
+            pass
 
     def hardware(self):
         answers = {}
@@ -161,7 +237,8 @@ def build_bundle(runner, redactor, hid, logs, manifest):
 
 def capture(args, ask=input, say=print):
     """-> process exit code."""
-    runner = Runner(ask=ask, say=say, include_optional=args.include_optional)
+    screen = Screen() if say is print else None
+    runner = Runner(ask=ask, say=say, include_optional=args.include_optional, screen=screen)
     sessions = load_sessions()["sessions"]
     only = [s.strip().upper() for s in args.sessions.split(",")] if args.sessions else None
     unknown = sorted(set(only or ()) - {s["id"] for s in sessions})
@@ -225,6 +302,7 @@ def capture(args, ask=input, say=print):
                     say("USB capture failed: %s. Continuing without it." % e)
                     manifest["warnings"].append("USB capture failed to start")
                     manifest["usb"], usb = False, None
+            runner.notes = manifest["warnings"]  # stay in view although the screen is cleared
             runner.walk(sessions, only, sync=bool(usb))
         finally:
             # from here on a late Ctrl+C (Windows delivers it twice) must not lose the session
