@@ -48,13 +48,26 @@ TIERS = {"P": "ordinary step", "M": "MOVES THE MOTOR", "C": "changes stored sett
 SETTLE_SECONDS = 3  # the app's replies can trail the tester; keep them inside the step
 WAIT = re.compile(r"\[wait (\d+) s(?: after ([\w-]+))?\]")  # as written in the step tables
 CONFIRM = {"M": "move", "C": "yes", "S": "yes"}
+LOG_STEP = {"id": "S0-LOG", "tier": "C", "ask": [],
+            "action": "In the Fanatec app open Settings, go to LOG SETTINGS and tick SELECT ALL. If it "
+                      "is ticked already, untick it and tick it again."}
 SYNC_FRAME = bytes.fromhex("01f80901170125")
 SYNC_STEP = {"id": "S0-SYNC", "tier": "C", "ask": [],
              "action": "Set the clutch bite point to exactly 37 in the app (note the old value first). "
                        "This checks that the USB capture works. Skip if your rim has no clutch paddles."}
 
 
-SYNC_SECTION = {"id": "USB", "title": "Check the USB recording", "before": "", "steps": [SYNC_STEP]}
+def all_logging_on(messages):
+    """Did the app last report every log category as on? It does so when SELECT ALL is ticked."""
+    for _, _, raw in reversed(messages):
+        try:
+            request = json.loads(raw)
+            if request["Action"] == "LogLevelSettings":
+                categories = json.loads(request["Message"])
+                return bool(categories) and all(categories.values())
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue  # any other message
+    return False
 
 
 def load_sessions():
@@ -77,6 +90,7 @@ class Runner:
         self.include_optional = include_optional
         self.screen, self.sections, self.section = screen, [], None
         self.declined, self.notes = set(), []  # sections answered with "n"; warnings to keep in view
+        self.logging_on = False
         self.events = []
         self.messages = []  # filled by the MQTT thread
 
@@ -168,8 +182,34 @@ class Runner:
             if answer:
                 self.mark(sid, "answer", "%s -> %s" % (question, answer))
 
-    def walk(self, sessions, only=None, sync=False):
-        self.sections = [SYNC_SECTION] * sync + [s for s in sessions if not only or s["id"] in only]
+    def require_logging(self):
+        """Always the first step: without it the app writes next to nothing into its logs."""
+        sid = LOG_STEP["id"]
+        self.draw(sid)
+        self.say("\n[%s] (required)\n  %s" % (sid, LOG_STEP["action"]))
+        self.mark(sid, "start")
+        before = len(self.messages)
+        prompt = "  Press Enter when SELECT ALL is ticked (q = finish): "
+        while True:
+            reply = self.ask(prompt).lower()
+            if reply == "q":
+                raise Stop
+            if reply == "c":
+                self.notes.append("full app logging was not switched on")
+                self.mark(sid, "skip")
+                return
+            self.sleep(SETTLE_SECONDS)
+            if all_logging_on(self.messages[before:]):
+                self.logging_on = True
+                self.mark(sid, "done")
+                return
+            self.say("  The app has not reported that everything is on.")
+            prompt = "  Untick SELECT ALL, tick it again, press Enter (c = go on without it, q = finish): "
+
+    def walk(self, sessions, only=None, sync=False, setup=True):
+        first = {"id": "S0", "title": "Set up the recording", "before": "",
+                 "steps": [LOG_STEP] + [SYNC_STEP] * sync}
+        self.sections = [first] * setup + [s for s in sessions if not only or s["id"] in only]
         try:
             for s in self.sections:
                 self.section = s
@@ -178,7 +218,12 @@ class Runner:
                     self.say("\n=== %s: %s ===" % (s["id"], s["title"]))
                 if s.get("before"):
                     self.say(s["before"])
-                if not only and s is not SYNC_SECTION:
+                if s is first:
+                    self.require_logging()
+                    for step in s["steps"][1:]:
+                        self.step(step)
+                    continue
+                if not only:
                     reply = self.ask("Run this section? [Y/n, q = finish]: ").lower()
                     if reply == "q":
                         break
@@ -219,6 +264,7 @@ def build_bundle(runner, redactor, hid, logs, manifest):
         if system and system not in seen:
             seen.append(system)
     pids = sorted({r["pid"] for r in hid})
+    manifest["debug_logging"] = runner.logging_on
     manifest["devices"] = [{"pid": "0x%04x" % p, "name": devices.product_name(p)} for p in pids]
     manifest["system_reports"] = [s.to_dict() for s in seen]
     unknown = ["0x%04x" % p for p in pids if p not in devices.PIDS]
@@ -329,6 +375,9 @@ def capture(args, ask=input, say=print):
         say("WARNING: delete this raw capture yourself, it contains other devices' data: %s" % f)
     for w in bundle.manifest["warnings"]:
         say("Warning: " + w)
+    if runner.logging_on:
+        say("\nNOW SET THE APP BACK: Settings > LOG SETTINGS > untick SELECT ALL (or DEFAULT LOG "
+            "SETTINGS). Otherwise its log files keep growing quickly.")
     say("\nSaved %s\n%d app messages, %d USB reports, %d log files." %
         (path.resolve(), len(bundle.mqtt), len(bundle.hid), len(bundle.logs)))
     say("Check the contents before sharing: rimlink bundle show \"%s\" (or just open the zip)." % path)
