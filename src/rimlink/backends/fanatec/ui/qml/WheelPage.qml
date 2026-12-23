@@ -1,9 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
+import RimLink.Controls
 
 GridLayout {
     id: page
-    required property var now
+    readonly property var now: bridge.state
 
     columns: 3
     rowSpacing: 16

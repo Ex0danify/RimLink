@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Window
+import RimLink.Controls
 
 Window {
     id: window
@@ -74,10 +75,10 @@ Window {
                 color: "#ffb454"
             }
 
-            WheelPage {
+            Loader {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                now: window.now
+                source: bridge.page
                 visible: window.now.connected
             }
             Item { Layout.fillHeight: true; visible: !window.now.connected }
