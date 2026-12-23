@@ -25,8 +25,10 @@ class Bundle:
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("manifest.json", json.dumps({"format": FORMAT, **self.manifest}, indent=2))
             for name in STREAMS:
-                z.writestr(name + ".jsonl",
-                           "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in getattr(self, name)))
+                # row by row, so a long recording does not have to fit in memory
+                with z.open(name + ".jsonl", "w", force_zip64=True) as f:
+                    for row in getattr(self, name):
+                        f.write((json.dumps(row, ensure_ascii=False) + "\n").encode())
             for name, text in self.logs.items():
                 z.writestr("logs/" + name, text)
         return path

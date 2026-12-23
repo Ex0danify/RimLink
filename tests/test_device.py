@@ -1,4 +1,8 @@
+import errno
+import os
 import struct
+
+import pytest
 
 from rimlink.backends.fanatec import sim
 from rimlink.backends.fanatec.device import hidraw
@@ -7,6 +11,7 @@ from rimlink.backends.fanatec.sim import uhid
 from rimlink.cli import main
 from rimlink.core import hid
 from rimlink.core.bundle import Bundle
+from rimlink.core.devicelog import DeviceLog
 
 
 def test_descriptor_padding_signed_and_report_ids():
@@ -55,4 +60,54 @@ def test_uhid_events():
     assert uhid.input_event(b"\x01\x02")[:8] == struct.pack("<IH", 12, 2) + b"\x01\x02"
     output = struct.pack("<I4096sHB", 6, b"\xf8\x09", 2, 1)
     assert uhid.written(output) == b"\xf8\x09"
-    assert uhid.written(struct.pack("<I", 4)) is None
+    assert uhid.written(struct.pack("<II", 4, 0)) is None
+    assert uhid.reply_for(output) is None
+
+
+def test_uhid_report_requests():
+    feature = struct.pack("<IIBBH4096s", uhid.SET_REPORT, 7, 0xF8, 0, 3, b"\xf8\x09\x01")
+    assert uhid.written(feature) == b"\xf8\x09\x01"
+    assert uhid.reply_for(feature) == struct.pack("<IIH", uhid.SET_REPORT_REPLY, 7, 0)
+    query = struct.pack("<IIBB", uhid.GET_REPORT, 8, 0xFF, 0)
+    assert uhid.written(query) is None
+    assert uhid.reply_for(query) == struct.pack("<IIHH", uhid.GET_REPORT_REPLY, 8, errno.EIO, 0)
+
+
+def test_device_is_opened_read_only(tmp_path):
+    fcntl = pytest.importorskip("fcntl")
+    (tmp_path / "hidraw0" / "device").mkdir(parents=True)
+    (tmp_path / "hidraw0" / "device" / "report_descriptor").write_bytes(sim.DESCRIPTOR)
+    node = tmp_path / "node" / "hidraw0"
+    node.parent.mkdir()
+    node.touch()
+    dev = hidraw.Hidraw(hidraw.DeviceInfo(str(node), 0x0020), sysfs=tmp_path)
+    try:
+        assert fcntl.fcntl(dev._fd, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDONLY
+    finally:
+        dev.close()
+
+
+def test_unplugging_ends_the_monitor(tmp_path, monkeypatch, capsys):
+    class Unplugged(sim.SimTransport):
+        def read(self, timeout=0.1):
+            report = super().read(0)
+            if report is None:
+                raise OSError(errno.ENODEV, "gone")
+            return report
+
+    monkeypatch.setattr(hidraw, "find", lambda: [None])
+    monkeypatch.setattr(hidraw, "Hidraw", lambda _info: Unplugged(sim.SimBase()))
+    assert main(["monitor", "--record", str(tmp_path)]) == 0
+    assert "0: disconnected" in capsys.readouterr().out
+    assert len(Bundle.load(next(tmp_path.glob("*.zip"))).hid) == 2
+
+
+def test_device_log_bundle_holds_reports_only(tmp_path):
+    log = DeviceLog(tmp_path)
+    info = hidraw.DeviceInfo("sim", 0x0020, virtual=True)
+    log.device(0, info, b"\x05\x01")
+    for data in (b"\x01\x00", b"\x01\x00", b"\x01\x01"):
+        log.record(0, info, data, t=1.0)
+    bundle = Bundle.load(log.close())
+    assert [row["data"] for row in bundle.hid] == ["0100", "0101"]
+    assert bundle.manifest["skipped_repeats"] == 1

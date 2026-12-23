@@ -1,6 +1,7 @@
 """Expose a SimBase as a real hidraw device through /dev/uhid (needs root).
 
 It is created on the virtual bus, so hid-fanatecff never binds to it and it cannot pass for real hardware."""
+import errno
 import os
 import select
 import struct
@@ -10,7 +11,8 @@ from ..device.hidraw import BUS_VIRTUAL
 from ..protocol.devices import VID
 from . import DESCRIPTOR
 
-DESTROY, OUTPUT, CREATE2, INPUT2 = 1, 6, 11, 12
+DESTROY, OUTPUT, GET_REPORT, GET_REPORT_REPLY, CREATE2, INPUT2 = 1, 6, 9, 10, 11, 12
+SET_REPORT, SET_REPORT_REPLY = 13, 14
 EVENT_SIZE = 4 + 4372  # type + the largest member (create2)
 
 
@@ -24,11 +26,25 @@ def input_event(report):
 
 
 def written(event):
-    """-> the bytes a program wrote to the virtual device, or None for other events."""
-    if struct.unpack_from("<I", event)[0] != OUTPUT:
-        return None
-    size = struct.unpack_from("<H", event, 4 + 4096)[0]
-    return event[4:4 + size]
+    """-> the bytes a program sent to the virtual device, or None for other events."""
+    kind = struct.unpack_from("<I", event)[0]
+    if kind == OUTPUT:
+        size = struct.unpack_from("<H", event, 4 + 4096)[0]
+        return event[4:4 + size]
+    if kind == SET_REPORT:  # feature reports arrive this way
+        size = struct.unpack_from("<H", event, 10)[0]
+        return event[12:12 + size]
+    return None
+
+
+def reply_for(event):
+    """-> the answer the kernel is waiting for, or None if it expects none."""
+    kind, request = struct.unpack_from("<II", event)
+    if kind == SET_REPORT:
+        return struct.pack("<IIH", SET_REPORT_REPLY, request, 0)
+    if kind == GET_REPORT:  # we have no feature reports to hand out
+        return struct.pack("<IIHH", GET_REPORT_REPLY, request, errno.EIO, 0)
+    return None
 
 
 def run(base, on_write, pid=0x0020, rate=20, demo=True):
@@ -39,7 +55,11 @@ def run(base, on_write, pid=0x0020, rate=20, demo=True):
         step, due = 0, time.monotonic()
         while True:
             if select.select([fd], [], [], max(0, due - time.monotonic()))[0]:
-                data = written(os.read(fd, EVENT_SIZE))
+                event = os.read(fd, EVENT_SIZE)
+                reply = reply_for(event)
+                if reply:
+                    os.write(fd, reply)
+                data = written(event)
                 if data is not None:
                     on_write(data)
                 continue

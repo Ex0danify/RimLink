@@ -17,7 +17,7 @@ class DeviceLog:
         self.path = folder / time.strftime("rimlink-log-%Y%m%d-%H%M%S.jsonl")
         self._file = open(self.path, "a", encoding="utf-8")
         self._last = {}
-        self._rows, self._devices = [], {}
+        self._devices = {}
         self._repeats = 0
 
     def device(self, number, info, descriptor):
@@ -33,7 +33,6 @@ class DeviceLog:
         self._last[key] = data
         row = {"t": time.time() if t is None else t, "pid": "0x%04x" % info.pid, "dev": [0, number],
                "ep": None, "dir": "in", "how": "hidraw", "data": data.hex()}
-        self._rows.append(row)
         self._write(row)
 
     def close(self):
@@ -41,7 +40,15 @@ class DeviceLog:
         self._file.close()
         manifest = {"tool": "rimlink device log", "kernel": platform.release(), "devices": self._devices,
                     "skipped_repeats": self._repeats, "warnings": []}
-        return Bundle(manifest, hid=self._rows).save(self.path.with_suffix(".zip"))
+        return Bundle(manifest, hid=self._recorded()).save(self.path.with_suffix(".zip"))
+
+    def _recorded(self):
+        """Read the report rows back one at a time."""
+        with open(self.path, encoding="utf-8") as f:
+            for line in f:
+                row = json.loads(line)
+                if "dir" in row:
+                    yield row
 
     def _write(self, row):
         self._file.write(json.dumps(row) + "\n")

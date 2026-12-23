@@ -68,6 +68,23 @@ def check(args):
     return 0
 
 
+def drain(number, dev, decoder, log):
+    """Handle what has arrived. -> False once the device is gone."""
+    timeout = 0.05
+    while True:
+        try:
+            report = dev.read(timeout)
+        except OSError:
+            return False
+        if not report:
+            return True
+        if log:
+            log.record(number, dev.info, report)
+        for name, value in decoder.feed(report).items():
+            print("%d: %s = %s" % (number, name, value))
+        timeout = 0
+
+
 def monitor(args):
     import time
 
@@ -94,24 +111,21 @@ def monitor(args):
             log.device(n, dev.info, dev.descriptor)
     end = time.monotonic() + args.seconds if args.seconds else float("inf")
     step = 0
+    connected = dict(enumerate(devices))
     try:
-        while time.monotonic() < end:
+        while connected and time.monotonic() < end:
             if args.sim:
                 devices[0].base.demo(step)
                 devices[0].update()
                 step += 1
-            for n, dev in enumerate(devices):
-                report = dev.read(0.05)
-                while report:
-                    if log:
-                        log.record(n, dev.info, report)
-                    for name, value in decoders[n].feed(report).items():
-                        print("%d: %s = %s" % (n, name, value))
-                    report = dev.read(0)
+            for n, dev in list(connected.items()):
+                if not drain(n, dev, decoders[n], log):
+                    print("%d: disconnected" % n)
+                    connected.pop(n).close()
     except KeyboardInterrupt:
         pass
     finally:
-        for dev in devices:
+        for dev in connected.values():
             dev.close()
         if log:
             print(log.close())
