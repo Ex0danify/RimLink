@@ -1,0 +1,56 @@
+"""The capture bundle: Yields one zip per run containing:
+- manifest.json
+- steps/mqtt/hid
+- .jsonl
+- logs/*.
+"""
+import json
+import zipfile
+from collections import Counter
+from dataclasses import dataclass, field
+
+FORMAT = "rimlink-capture/1"
+STREAMS = ("steps", "mqtt", "hid")
+
+
+@dataclass
+class Bundle:
+    manifest: dict
+    steps: list = field(default_factory=list)
+    mqtt: list = field(default_factory=list)
+    hid: list = field(default_factory=list)
+    logs: dict = field(default_factory=dict)  # file name -> text
+
+    def save(self, path):
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("manifest.json", json.dumps({"format": FORMAT, **self.manifest}, indent=2))
+            for name in STREAMS:
+                z.writestr(name + ".jsonl",
+                           "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in getattr(self, name)))
+            for name, text in self.logs.items():
+                z.writestr("logs/" + name, text)
+        return path
+
+    @classmethod
+    def load(cls, path):
+        with zipfile.ZipFile(path) as z:
+            manifest = json.loads(z.read("manifest.json"))
+            if manifest.get("format") != FORMAT:
+                raise ValueError("unknown bundle format: %r" % manifest.get("format"))
+            streams = {n: [json.loads(x) for x in z.read(n + ".jsonl").decode().split("\n") if x]
+                       for n in STREAMS}
+            logs = {n[5:]: z.read(n).decode("utf-8", "replace")
+                    for n in z.namelist() if n.startswith("logs/")}
+        return cls(manifest, logs=logs, **streams)
+
+    def summary(self):
+        lines = [json.dumps(self.manifest, indent=2), "", "Steps:"]
+        lines += ["  %-7s %-6s %s" % (s["step"], s["event"], s.get("text", "")) for s in self.steps]
+        lines += ["", "MQTT messages: %d" % len(self.mqtt)]
+        lines += ["  %5d  %s" % (n, t) for t, n in sorted(Counter(m["topic"] for m in self.mqtt).items())]
+        lines += ["", "HID reports: %d" % len(self.hid)]
+        lines += ["  %5d  pid %s %s" % (n, k[0], k[1])
+                  for k, n in sorted(Counter((h["pid"], h["dir"]) for h in self.hid).items())]
+        lines += ["", "Log excerpts:"]
+        lines += ["  %s (%d lines)" % (n, t.count("\n")) for n, t in sorted(self.logs.items())]
+        return "\n".join(lines) + "\n"

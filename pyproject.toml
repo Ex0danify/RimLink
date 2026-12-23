@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rimlink"
+version = "0.1.0"
+description = "Fanatec app port for Linux (with a Windows capture tool)"
+readme = "README.md"
+license = { text = "GPL-3.0-or-later" }
+requires-python = ">=3.10"
+dependencies = ["dpkt>=1.9.8,<2", "paho-mqtt>=2,<3", "PyYAML>=6,<7"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+rimlink = "rimlink.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["rimlink*"]
+
+[tool.setuptools.package-data]
+"rimlink.backends.fanatec.capture" = ["sessions.json"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# ported from the research scripts
+"rimlink/core/pcap.py" = ["E501", "B023"]
+"rimlink/backends/fanatec/capture/specdiff.py" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

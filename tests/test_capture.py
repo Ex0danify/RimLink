@@ -1,0 +1,189 @@
+"""End to end without Windows: fake MQTT client, synthetic USB capture, scripted tester."""
+import importlib.util
+import json
+import struct
+import time
+from pathlib import Path
+
+import dpkt
+import pytest
+
+from rimlink import cli
+from rimlink.backends.fanatec.capture import host, runner, usbpcap
+from rimlink.core.bundle import Bundle
+from rimlink.core.redact import Redactor
+
+SPEC = Path(__file__).resolve().parent.parent / ".local/rea/spec"
+
+
+class FakeSubscriber:
+    """Stands in for the MQTT client; tests/test_mqtt.py covers the real one."""
+
+    def __init__(self, on_message, **_):
+        self.on_message, self.gaps = on_message, []
+
+    def connect(self):
+        pass
+
+    def stop(self):
+        pass
+
+    def publish(self, topic, payload):
+        self.on_message(time.time(), topic, payload.encode())
+
+
+def usb_packet(bus, dev, ep, xfer, data, done, irp=1, stage=None):
+    """USBPcap record: its header (no library builds that one) plus the data."""
+    hlen = 27 if stage is None else 28
+    head = struct.pack("<HQIHBHHBBI", hlen, irp, 0, 9, done, bus, dev, ep, xfer, len(data))
+    if stage is not None:
+        head += bytes([stage])
+    return head + data
+
+
+def device_descriptor(dev, vid, pid):
+    desc = struct.pack("<BBHBBBBHHHBBBB", 18, 1, 0x200, 0, 0, 0, 64, vid, pid, 0, 0, 0, 3, 1)
+    return usb_packet(1, dev, 0x80, 2, desc, 1, stage=3)
+
+
+def write_pcap(path, t):
+    system = bytearray(64)
+    system[0:3], system[24] = b"\xff\x08\x0a", 7
+    packets = [
+        device_descriptor(5, 0x0EB7, 0x0020),
+        device_descriptor(6, 0x046D, 0xC31C),
+        usb_packet(1, 5, 0x01, 1, bytes.fromhex("01f80901170125").ljust(64, b"\0"), 0),
+        usb_packet(1, 5, 0x81, 1, bytes(system), 1),
+        usb_packet(1, 6, 0x81, 1, b"SECRETKEY", 1),  # the keyboard
+        usb_packet(1, 9, 0x81, 1, b"UNKNOWNDEV", 1),  # no descriptor seen
+    ]
+    with open(path, "wb") as f:
+        writer = dpkt.pcap.Writer(f, linktype=249, snaplen=65535)
+        for packet_bytes in packets:
+            writer.writepkt(packet_bytes, ts=t)
+
+
+class FakeUsb:
+    def __init__(self, exe, directory):
+        self.path = usbpcap.Path(directory) / "raw-usb-1.pcap"
+
+    def start(self):
+        write_pcap(self.path, time.time())
+
+    def stop(self):
+        pass
+
+    def collect(self):
+        return usbpcap.read_captures([self.path])
+
+
+def run(tmp_path, monkeypatch, argv, tester):
+    made = []
+    monkeypatch.setattr(runner, "Subscriber",
+                        lambda *a, **k: made.append(FakeSubscriber(*a, **k)) or made[-1])
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    log = logs / "OneFanatecLog-2026-12-23.log"
+    log.write_text("old history\n")
+    monkeypatch.setattr(host, "windows_version", lambda: "test")
+
+    def ask(prompt):
+        return tester(prompt, made[-1] if made else None, log)
+
+    args = cli.parser().parse_args(["capture", "--log-dir", str(logs), "--out", str(tmp_path / "out"),
+                                    *argv])
+    code = runner.capture(args, ask=ask, say=lambda *_: None)
+    files = list((tmp_path / "out").iterdir())
+    assert code == 0 and len(files) == 1, files  # the raw folder is gone
+    return Bundle.load(files[0])
+
+
+def test_session_with_usb(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(usbpcap, "find_exe", lambda: "USBPcapCMD.exe")
+    monkeypatch.setattr(usbpcap, "is_admin", lambda: True)
+    monkeypatch.setattr(usbpcap, "UsbRecorder", FakeUsb)
+
+    def tester(prompt, broker, log):
+        if "accept" in prompt:
+            return "yes"
+        if "Type 'yes' to do" in prompt:
+            return "yes"
+        if prompt.strip().startswith("Do it now"):
+            broker.publish("HW_UI_DeviceInfo_GET", '{"SerialNumber": "XYZ999"}')
+            with log.open("a") as f:
+                f.write("new line\n")
+        return ""
+
+    b = run(tmp_path, monkeypatch, ["--usb", "--sessions", "c"], tester)
+    assert b.manifest["usb_sync_ok"] and not b.manifest["warnings"], b.manifest
+    assert [d["pid"] for d in b.manifest["devices"]] == ["0x0020"]
+    assert b.manifest["system_reports"][0]["base_type_name"] == "CSLDD"
+    assert {h["pid"] for h in b.hid} == {"0x0020"} and len(b.hid) == 2
+    assert b.mqtt and "XYZ999" not in json.dumps(b.mqtt)
+    assert list(b.logs.values()) == ["new line\n" * len(b.mqtt)]
+    assert [s["event"] for s in b.steps if s["step"] == "C-04"] == ["start", "done"]
+    assert [s["event"] for s in b.steps if s["step"] == "C-01"] == ["start", "done"]
+    assert "HW_UI_DeviceInfo_GET" in b.summary()
+    if SPEC.is_dir():  # developer side: the bundle goes through the spec comparison
+        bundle = next((tmp_path / "out").iterdir())
+        capsys.readouterr()
+        assert cli.main(["bundle", "check", str(bundle), "--spec", str(SPEC)]) == 0
+        assert "clutch-bite-point-50" in capsys.readouterr().out
+
+
+def test_motor_step_needs_consent_and_quit_saves(tmp_path, monkeypatch):
+    monkeypatch.setattr(usbpcap, "find_exe", lambda: None)
+    replies = iter(["yes", "CSL DD", "", "", "", "", "move", "", "", ""])
+
+    def tester(prompt, broker, log):
+        try:
+            return next(replies)
+        except StopIteration:
+            raise KeyboardInterrupt from None
+
+    b = run(tmp_path, monkeypatch, ["--sessions", "I"], tester)
+    assert [(s["step"], s["event"]) for s in b.steps][:2] == [("I-01", "skip"), ("I-02", "start")]
+    assert b.manifest["hardware"]["base"] == "CSL DD" and not b.manifest["usb"]
+
+
+@pytest.mark.parametrize("interval", [0.05])
+def test_thin_keeps_changes(interval):
+    def r(t, data):
+        return {"t": t, "dir": "in", "dev": (1, 5), "ep": 0x81, "data": data}
+
+    got = usbpcap.thin([r(0, b"\1\0"), r(0.01, b"\1\1"), r(0.02, b"\1\0"), r(0.1, b"\1\1"), r(0.2, b"\1\1")],
+                       interval)
+    assert [x["t"] for x in got] == [0, 0.1]
+
+
+def test_step_list_matches_the_readme():
+    root = Path(__file__).resolve().parent.parent
+    spec = importlib.util.spec_from_file_location("gen_sessions", root / "tools/gen_sessions.py")
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    built = gen.render(gen.parse(gen.SOURCE.read_text(encoding="utf-8")))
+    assert gen.OUT.read_text(encoding="utf-8") == built, "run python3 tools/gen_sessions.py"
+
+
+@pytest.mark.parametrize("cut", [1, 40, 91, 100])
+def test_capture_cut_off_while_writing(tmp_path, cut):
+    """The last record (two ignored devices precede it) is damaged; earlier reports survive."""
+    path = tmp_path / "raw-usb-1.pcap"
+    write_pcap(path, 1000.0)
+    path.write_bytes(path.read_bytes()[:-cut])
+    reports, warnings = usbpcap.read_captures([path])
+    assert [r["dir"] for r in reports] == ["out", "in"] and not warnings
+
+
+def test_windows_launcher_keeps_crlf():
+    raw = (Path(__file__).resolve().parent.parent / "capture.bat").read_bytes()
+    assert raw.count(b"\r\n") == raw.count(b"\n") > 0, "cmd.exe needs CRLF line endings"
+
+
+def test_unknown_device_is_recorded_and_flagged():
+    report = {"t": 1.0, "pid": 0x0704, "dev": (1, 5), "ep": 0x81, "dir": "in", "how": "interrupt",
+              "data": b"\x01\x00"}
+    bundle = runner.build_bundle(runner.Runner(), Redactor(names=[]), [report], {}, {})
+    assert bundle.manifest["devices"] == [{"pid": "0x0704", "name": "unknown device state"}]
+    assert bundle.manifest["warnings"] == ["device(s) in an unknown state: 0x0704"]
+    assert [h["pid"] for h in bundle.hid] == ["0x0704"]

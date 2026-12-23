@@ -1,0 +1,256 @@
+"""The guided session: start the recorders, walk through the steps, write the bundle."""
+import datetime
+import json
+import signal
+import tempfile
+import time
+from importlib import resources
+from pathlib import Path
+
+from rimlink import __version__
+from rimlink.backends.fanatec.protocol import denylist, devices, sysreport
+from rimlink.core.bundle import Bundle
+from rimlink.core.mqtt import Subscriber
+from rimlink.core.redact import Redactor
+
+from . import host, usbpcap
+
+INTRO = """
+RimLink capture: records what the official Fanatec app does while you use it.
+
+The tool itself sends nothing to your wheel and changes no settings.
+It guides you through steps in the official Fanatec app (v1.7.2.3).
+Many of these steps change settings, and nothing is put back for you.
+
+Recorded:
+- Local MQTT messages (every click and reply, which can include your list of games and profiles)
+- The lines the app writes to its logs during the session
+- Your answers
+- Windows and Fanatec software versions
+- USB traffic of Fanatec devices (only if you agree)
+
+Removed automatically: user name, computer name, serial numbers, mail and LAN addresses.
+
+You get a .zip file with everything collected. Nothing is uploaded.
+
+Safety rules:
+ * NEVER update firmware. Decline or close every update prompt.
+ * Never run factory calibration or motor sensor functions.
+ * Don't confirm a calibration dialog unless a step tells you to and you agree.
+ * For steps that move the motor: base clamped down, hands and cables off the rim, someone at
+   the power switch, force feedback set low (20) first.
+ * Note your current settings or back up %PUBLIC%\\Fanatec\\OneFanatec before steps that change them.
+"""
+TIERS = {"P": "normal use", "M": "MOVES THE MOTOR", "C": "changes stored settings", "S": "optional"}
+CONFIRM = {"M": "move", "C": "yes", "S": "yes"}
+SYNC_FRAME = bytes.fromhex("01f80901170125")
+SYNC_STEP = {"id": "S0-SYNC", "tier": "C", "ask": [],
+             "action": "Set the clutch bite point to exactly 37 in the app (note the old value first). "
+                       "This checks that the USB capture works. Skip if your rim has no clutch paddles."}
+
+
+def load_sessions():
+    text = resources.files(__package__).joinpath("sessions.json").read_text(encoding="utf-8")
+    return json.loads(text)
+
+
+class Stop(Exception):
+    pass
+
+
+class Runner:
+    def __init__(self, ask=input, say=print, clock=time.time, include_optional=False):
+        self._ask, self.say, self.clock = ask, say, clock
+        self.include_optional = include_optional
+        self.events = []
+        self.messages = []  # filled by the MQTT thread
+
+    def ask(self, prompt):
+        try:
+            return self._ask(prompt).strip()
+        except (EOFError, KeyboardInterrupt):
+            raise Stop from None
+
+    def mark(self, step, event, text=""):
+        entry = {"t": self.clock(), "step": step, "event": event}
+        if text:
+            entry["text"] = text
+        self.events.append(entry)
+
+    def step(self, step):
+        sid, tier = step["id"], step["tier"]
+        if tier == "S" and not self.include_optional:
+            return
+        self.say("\n[%s] (%s)\n  %s" % (sid, TIERS[tier], step["action"]))
+        need = CONFIRM.get(tier)
+        prompt = ("  Type '%s' to do this step, Enter to skip it, q to finish: " % need if need
+                  else "  Enter = start, s = skip, q = finish: ")
+        reply = self.ask(prompt).lower()
+        if reply == "q":
+            raise Stop
+        if (reply != need) if need else (reply == "s"):
+            self.mark(sid, "skip")
+            return
+        before = len(self.messages)
+        self.mark(sid, "start")
+        self.ask("  Do it now, wait 3 seconds, then press Enter: ")
+        self.mark(sid, "done")
+        self.say("  recorded %d app messages" % (len(self.messages) - before))
+        for question in step["ask"] + ["Anything unexpected?"]:
+            answer = self.ask("  %s (Enter = nothing to report): " % question)
+            if answer:
+                self.mark(sid, "answer", "%s -> %s" % (question, answer))
+
+    def walk(self, sessions, only=None, sync=False):
+        try:
+            if sync:
+                self.step(SYNC_STEP)
+            for s in sessions:
+                if only and s["id"] not in only:
+                    continue
+                self.say("\n=== %s: %s ===" % (s["id"], s["title"]))
+                if s.get("before"):
+                    self.say(s["before"])
+                if not only:
+                    reply = self.ask("Run this section? [Y/n, q = finish]: ").lower()
+                    if reply == "q":
+                        break
+                    if reply == "n":
+                        continue
+                for step in s["steps"]:
+                    self.step(step)
+        except (Stop, KeyboardInterrupt):
+            self.say("\nFinishing and saving.")
+
+    def hardware(self):
+        answers = {}
+        for key, label in (("base", "Wheel base"), ("rim", "Rim / steering wheel (and button module)"),
+                           ("pedals", "Pedals"), ("others", "Shifter, handbrake, adapters")):
+            answers[key] = self.ask("%s (Enter = none/unknown): " % label)
+        return answers
+
+
+def build_bundle(runner, redactor, hid, logs, manifest):
+    warnings = manifest.setdefault("warnings", [])
+    mqtt = [{"t": t, "topic": topic, "payload": redactor.payload(raw)}
+            for t, topic, raw in list(runner.messages)]
+    steps = [{**e, "text": redactor.text(e["text"])} if "text" in e else e for e in runner.events]
+    reports, seen = [], []
+    for r in hid:
+        reports.append({"t": r["t"], "pid": "0x%04x" % r["pid"], "dev": list(r["dev"]), "ep": r["ep"],
+                        "dir": r["dir"], "how": r["how"], "data": r["data"].hex()})
+        system = sysreport.parse(r["data"]) if r["dir"] == "in" else None
+        if system and system not in seen:
+            seen.append(system)
+    pids = sorted({r["pid"] for r in hid})
+    manifest["devices"] = [{"pid": "0x%04x" % p, "name": devices.product_name(p)} for p in pids]
+    manifest["system_reports"] = [s.to_dict() for s in seen]
+    unknown = ["0x%04x" % p for p in pids if p not in devices.PIDS]
+    if unknown:
+        warnings.append("device(s) in an unknown state: %s" % ", ".join(unknown))
+    bad = sorted({r["data"][:8].hex(" ") for r in hid if r["dir"] == "out" and denylist.dangerous(r["data"])})
+    if bad:
+        warnings.append("DENY-LISTED reports were sent by the app (firmware/calibration): %s" % bad)
+    if any(e["step"] == "S0-SYNC" and e["event"] == "done" for e in steps):
+        manifest["usb_sync_ok"] = any(r["data"].startswith(SYNC_FRAME) for r in hid if r["dir"] == "out")
+        if not manifest["usb_sync_ok"]:
+            warnings.append("the sync frame was not found: the USB capture may miss this device")
+    manifest["counts"] = {"mqtt": len(mqtt), "hid": len(reports), "log_files": len(logs)}
+    return Bundle(manifest, steps=steps, mqtt=mqtt, hid=reports, logs=logs)
+
+
+def capture(args, ask=input, say=print):
+    """-> process exit code."""
+    runner = Runner(ask=ask, say=say, include_optional=args.include_optional)
+    sessions = load_sessions()["sessions"]
+    only = [s.strip().upper() for s in args.sessions.split(",")] if args.sessions else None
+    unknown = sorted(set(only or ()) - {s["id"] for s in sessions})
+    if unknown:
+        say("Unknown section(s): %s. See: rimlink capture --list" % ", ".join(unknown))
+        return 1
+    say(INTRO)
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for old in out_dir.glob("raw-*"):  # left by a run that was killed
+        for f in usbpcap.remove_raw(old):
+            say("WARNING: delete this old raw capture yourself: %s" % f)
+    try:
+        if runner.ask("Type 'yes' to accept and continue: ").lower() != "yes":
+            return 1
+        exe = None if args.usb is False else usbpcap.find_exe()
+        if exe and args.usb is None:
+            say("\nUSBPcap found. It can record the raw bytes sent to your Fanatec devices. Unplug "
+                "webcams and USB disks first. Other devices are filtered out and the raw file deleted.")
+            if runner.ask("Record USB traffic too? [y/N]: ").lower() != "y":
+                exe = None
+        if args.usb and not exe:
+            say("USBPcap is not installed (https://desowin.org/usbpcap/, reboot after installing).")
+            return 1
+        if exe and not usbpcap.is_admin():
+            say("USB capture needs an administrator prompt. Start the tool from one, or use --no-usb.")
+            return 1
+        hardware = runner.hardware()
+    except Stop:
+        return 1
+
+    host_name, _, port = args.broker.partition(":")
+    sub = Subscriber(lambda t, topic, raw: runner.messages.append((t, topic, raw)),
+                     host=host_name, port=int(port or 1883), password=args.password)
+    try:
+        sub.connect()
+    except OSError as e:
+        say("\nCannot connect to the app's message broker at %s: %s" % (args.broker, e))
+        say("Is the official Fanatec app installed and running?")
+        return 2
+
+    logs_at = Path(args.log_dir) if args.log_dir else host.log_dir()
+    tail = host.LogTail(logs_at)
+    manifest = {"tool": "rimlink " + __version__, "spec_app_version": "1.7.2.3",
+                "created": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                "windows": host.windows_version(), "software": host.fanatec_software(),
+                "usb": bool(exe), "warnings": []}
+    if not logs_at.is_dir():
+        manifest["warnings"].append("app log folder not found")
+        say("Note: no log folder at %s; logs will not be included." % logs_at)
+
+    with tempfile.TemporaryDirectory(prefix="raw-", dir=out_dir, ignore_cleanup_errors=True) as raw_dir:
+        usb = usbpcap.UsbRecorder(exe, raw_dir) if exe else None
+        hid, redactor = [], Redactor()
+        on_interrupt = signal.getsignal(signal.SIGINT)
+        try:
+            if usb:
+                try:
+                    usb.start()
+                except (OSError, RuntimeError) as e:
+                    say("USB capture failed: %s. Continuing without it." % e)
+                    manifest["warnings"].append("USB capture failed to start")
+                    manifest["usb"], usb = False, None
+            runner.walk(sessions, only, sync=bool(usb))
+        finally:
+            # from here on a late Ctrl+C (Windows delivers it twice) must not lose the session
+            signal.signal(signal.SIGINT, signal.SIG_IGN)
+            sub.stop()
+            if usb:
+                usb.stop()
+        say("\nProcessing ...")
+        if usb:
+            hid, warnings = usb.collect()
+            manifest["warnings"] += warnings
+        if sub.gaps:
+            manifest["warnings"].append("broker connection dropped %d time(s)" % len(sub.gaps))
+        manifest["hardware"] = {k: redactor.text(v) for k, v in hardware.items()}
+        logs = tail.collect(redactor, manifest["warnings"])
+        bundle = build_bundle(runner, redactor, hid, logs, manifest)
+        left = usbpcap.remove_raw(raw_dir)
+        signal.signal(signal.SIGINT, on_interrupt)
+
+    name = "rimlink-capture-%s.zip" % datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    path = bundle.save(out_dir / name)
+    for f in left:
+        say("WARNING: delete this raw capture yourself, it contains other devices' data: %s" % f)
+    for w in bundle.manifest["warnings"]:
+        say("Warning: " + w)
+    say("\nSaved %s\n%d app messages, %d USB reports, %d log files." %
+        (path.resolve(), len(bundle.mqtt), len(bundle.hid), len(bundle.logs)))
+    say("Check the contents before sharing: rimlink bundle show \"%s\" (or just open the zip)." % path)
+    return 0

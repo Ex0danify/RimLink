@@ -1,0 +1,562 @@
+{
+ "app_version": "1.7.2.3",
+ "sessions": [
+  {
+   "id": "A",
+   "title": "Attach and startup",
+   "before": "Start with the app and its services running and the wheel base UNPLUGGED.",
+   "steps": [
+    {
+     "id": "A-01",
+     "tier": "P",
+     "action": "Plug in the wheel base with your rim attached, power it on, wait 60 seconds",
+     "ask": []
+    },
+    {
+     "id": "A-02",
+     "tier": "P",
+     "action": "Open the Fanatec app and stay on the Home page for 30 seconds",
+     "ask": []
+    },
+    {
+     "id": "A-03",
+     "tier": "P",
+     "action": "Visit each page in the app's navigation once",
+     "ask": []
+    },
+    {
+     "id": "A-04",
+     "tier": "P",
+     "action": "Do nothing for 60 seconds",
+     "ask": []
+    },
+    {
+     "id": "A-05",
+     "tier": "S",
+     "action": "CSW V2 base only: switch the CSW V2 compatibility setting and replug the base",
+     "ask": []
+    }
+   ]
+  },
+  {
+   "id": "B",
+   "title": "Tuning menu",
+   "before": "",
+   "steps": [
+    {
+     "id": "B-01",
+     "tier": "P",
+     "action": "Open the wheel base tuning page",
+     "ask": []
+    },
+    {
+     "id": "B-02",
+     "tier": "P",
+     "action": "Switch between standard and advanced mode",
+     "ask": []
+    },
+    {
+     "id": "B-03",
+     "tier": "P",
+     "action": "Select setup slot 2 (and slot 6 or 7 if shown)",
+     "ask": []
+    },
+    {
+     "id": "B-04",
+     "tier": "C",
+     "action": "Change FFB once, then set it back (note the old value first)",
+     "ask": []
+    },
+    {
+     "id": "B-05",
+     "tier": "C",
+     "action": "Each other slider, one at a time: to minimum, to maximum, then back",
+     "ask": []
+    },
+    {
+     "id": "B-06",
+     "tier": "P",
+     "action": "On the base's own tuning menu set SEN to AUT, then press Refresh in the app",
+     "ask": []
+    },
+    {
+     "id": "B-07",
+     "tier": "P",
+     "action": "Change FF, FOR or FFS on the base itself",
+     "ask": []
+    },
+    {
+     "id": "B-08",
+     "tier": "C",
+     "action": "Load the recommended force feedback profile of a game that uses SEN 1080",
+     "ask": []
+    },
+    {
+     "id": "B-09",
+     "tier": "C",
+     "action": "Press the tuning reset button (your tuning values are lost)",
+     "ask": []
+    }
+   ]
+  },
+  {
+   "id": "C",
+   "title": "Steering wheel settings",
+   "before": "",
+   "steps": [
+    {
+     "id": "C-01",
+     "tier": "P",
+     "action": "Set the clutch bite point to 50, then to 100",
+     "ask": []
+    },
+    {
+     "id": "C-02",
+     "tier": "P",
+     "action": "Set the multi position switch mode to Constant, then select each other mode once",
+     "ask": []
+    },
+    {
+     "id": "C-03",
+     "tier": "P",
+     "action": "Select each clutch paddle mode and pull both paddles in each",
+     "ask": []
+    },
+    {
+     "id": "C-04",
+     "tier": "C",
+     "action": "Switch the rev stripe on and off twice",
+     "ask": []
+    },
+    {
+     "id": "C-05",
+     "tier": "P",
+     "action": "Switch button illumination off and on, if the app offers it",
+     "ask": []
+    }
+   ]
+  },
+  {
+   "id": "D",
+   "title": "Inputs and mouse emulation",
+   "before": "",
+   "steps": [
+    {
+     "id": "D-01",
+     "tier": "P",
+     "action": "Turn the wheel slowly: full left, centre, full right",
+     "ask": []
+    },
+    {
+     "id": "D-02",
+     "tier": "P",
+     "action": "On the function test page press each rim button and rotary once",
+     "ask": [
+      "Which buttons and rotaries did you press, in which order?"
+     ]
+    },
+    {
+     "id": "D-03",
+     "tier": "P",
+     "action": "Press brake, throttle and clutch fully, one at a time",
+     "ask": [
+      "Did the app's bars follow all three pedals?"
+     ]
+    },
+    {
+     "id": "D-04",
+     "tier": "P",
+     "action": "Switch mouse emulation on, use each mapped control once, move the stick, switch it off",
+     "ask": []
+    }
+   ]
+  },
+  {
+   "id": "E",
+   "title": "LEDs",
+   "before": "",
+   "steps": [
+    {
+     "id": "E-01",
+     "tier": "P",
+     "action": "Run the rev LED, flag LED and button LED tests",
+     "ask": [
+      "Which LEDs lit up, in which colours and order?"
+     ]
+    },
+    {
+     "id": "E-02",
+     "tier": "C",
+     "action": "Set button LED 1 to green and the others off, then apply or save",
+     "ask": [
+      "Which button LED turned green?"
+     ]
+    },
+    {
+     "id": "E-03",
+     "tier": "P",
+     "action": "Set LED brightness to 50 %",
+     "ask": []
+    },
+    {
+     "id": "E-04",
+     "tier": "P",
+     "action": "Set the button colour to orange (255, 165, 0), with brightness 100 and then 50",
+     "ask": [
+      "Did the buttons look orange? Did 50 % look dimmer?"
+     ]
+    },
+    {
+     "id": "E-05",
+     "tier": "P",
+     "action": "Set a constant yellow rev LED colour",
+     "ask": [
+      "Which colour did the rev LEDs show?"
+     ]
+    },
+    {
+     "id": "E-06",
+     "tier": "P",
+     "action": "Switch global LED output off, wait 30 seconds, switch it on",
+     "ask": [
+      "Did the LEDs go dark, or keep their last state?"
+     ]
+    },
+    {
+     "id": "E-07",
+     "tier": "P",
+     "action": "With no game running, open the LED status in the app",
+     "ask": []
+    },
+    {
+     "id": "E-08",
+     "tier": "P",
+     "action": "Set the pit limiter flag interval to 500 ms",
+     "ask": []
+    }
+   ]
+  },
+  {
+   "id": "F",
+   "title": "7-segment / OLED display",
+   "before": "",
+   "steps": [
+    {
+     "id": "F-01",
+     "tier": "P",
+     "action": "Press the display test button on the function test page",
+     "ask": [
+      "What did the display show?"
+     ]
+    },
+    {
+     "id": "F-02",
+     "tier": "P",
+     "action": "In the display settings change the speed and gear priorities",
+     "ask": []
+    }
+   ]
+  },
+  {
+   "id": "G",
+   "title": "ITM pages",
+   "before": "",
+   "steps": [
+    {
+     "id": "G-01",
+     "tier": "P",
+     "action": "On the ITM tab select each of the 5 pages, then switch analysis on and off",
+     "ask": []
+    },
+    {
+     "id": "G-02",
+     "tier": "P",
+     "action": "Step through the ITM pages with the tuning button on the device",
+     "ask": []
+    },
+    {
+     "id": "G-03",
+     "tier": "P",
+     "action": "Go to the Legacy page on the ITM display and back",
+     "ask": []
+    },
+    {
+     "id": "G-04",
+     "tier": "P",
+     "action": "ITM broadcast: enable it, change the port, connect a second device if you can, disable it",
+     "ask": []
+    }
+   ]
+  },
+  {
+   "id": "H",
+   "title": "Vibration and rumble",
+   "before": "The motors in the rim or pedals will vibrate.",
+   "steps": [
+    {
+     "id": "H-01",
+     "tier": "P",
+     "action": "On the vibration page move each slider once, then to both ends",
+     "ask": []
+    },
+    {
+     "id": "H-02",
+     "tier": "P",
+     "action": "Press the rim and pedal rumble test buttons",
+     "ask": [
+      "Which motor vibrated (rim left/right, which pedal)?"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "I",
+   "title": "Motor steps",
+   "before": "THE WHEEL WILL MOVE. Clamp the base down, hands and cables off the rim, someone at the power switch, force feedback at 20.",
+   "steps": [
+    {
+     "id": "I-01",
+     "tier": "M",
+     "action": "On the FFB test page start and then stop each effect",
+     "ask": [
+      "What did you feel for each effect?"
+     ]
+    },
+    {
+     "id": "I-02",
+     "tier": "M",
+     "action": "Play the FullForce test and stop it by pulling a paddle",
+     "ask": []
+    },
+    {
+     "id": "I-03",
+     "tier": "M",
+     "action": "Dynamic FFB: speed sensitive only, threshold 20, range 50. Play the demo above 100 km/h while holding the wheel centred",
+     "ask": [
+      "Could you feel any damping or centring force?"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "J",
+   "title": "Game telemetry",
+   "before": "Needs one game (for example Assetto Corsa) or the app's telemetry demo.",
+   "steps": [
+    {
+     "id": "J-01",
+     "tier": "P",
+     "action": "Play, pause and stop the telemetry demo",
+     "ask": []
+    },
+    {
+     "id": "J-02",
+     "tier": "P",
+     "action": "Start the game and drive one lap: full rev range, rev limiter, pit lane",
+     "ask": [
+      "Did rev LEDs, flags and display work while driving?"
+     ]
+    },
+    {
+     "id": "J-03",
+     "tier": "P",
+     "action": "Restart the Fanatec service, keep the app closed, then drive and shift once",
+     "ask": [
+      "What did the rev LEDs do on the first shift?"
+     ]
+    },
+    {
+     "id": "J-04",
+     "tier": "P",
+     "action": "With engine vibration on, hit the rev limiter repeatedly",
+     "ask": []
+    },
+    {
+     "id": "J-05",
+     "tier": "P",
+     "action": "Quit the game and wait 30 seconds",
+     "ask": []
+    },
+    {
+     "id": "J-06",
+     "tier": "P",
+     "action": "10 minutes after the lap, trigger a flag or the rev LEDs again",
+     "ask": []
+    }
+   ]
+  },
+  {
+   "id": "K",
+   "title": "Profiles",
+   "before": "",
+   "steps": [
+    {
+     "id": "K-01",
+     "tier": "P",
+     "action": "Mark a game as favourite, hide one, refresh, and add a custom game named My Sim",
+     "ask": []
+    },
+    {
+     "id": "K-02",
+     "tier": "C",
+     "action": "Create a profile named GT3 wet: save, load, rename, delete it",
+     "ask": []
+    },
+    {
+     "id": "K-03",
+     "tier": "P",
+     "action": "Export one profile, import it again and open its summary",
+     "ask": []
+    },
+    {
+     "id": "K-04",
+     "tier": "C",
+     "action": "Change SEN on the base, then save a profile that includes the tuning menu",
+     "ask": []
+    },
+    {
+     "id": "K-05",
+     "tier": "C",
+     "action": "While driving a car that has a bound profile, load another profile by hand, wait 30 seconds, save",
+     "ask": [
+      "Did your manually chosen profile stay loaded?"
+     ]
+    },
+    {
+     "id": "K-06",
+     "tier": "P",
+     "action": "Change one app setting and the units",
+     "ask": []
+    }
+   ]
+  },
+  {
+   "id": "L",
+   "title": "Rim swap",
+   "before": "Needs a second rim.",
+   "steps": [
+    {
+     "id": "L-01",
+     "tier": "P",
+     "action": "With the steering wheel page open, take the rim off and wait 10 seconds",
+     "ask": []
+    },
+    {
+     "id": "L-02",
+     "tier": "P",
+     "action": "Attach the second rim, wait 20 seconds, run the LED tests again",
+     "ask": [
+      "Which LEDs does the second rim have, and did they light up?"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "M",
+   "title": "Detach and service stop",
+   "before": "",
+   "steps": [
+    {
+     "id": "M-01",
+     "tier": "P",
+     "action": "Unplug the pedals from the base and plug them back in",
+     "ask": []
+    },
+    {
+     "id": "M-02",
+     "tier": "P",
+     "action": "With the app on Home, unplug the base, wait 10 seconds, plug it in, start the game",
+     "ask": [
+      "Did the LEDs work in the game after replugging?"
+     ]
+    },
+    {
+     "id": "M-03",
+     "tier": "P",
+     "action": "Switch the base to console mode and back",
+     "ask": []
+    },
+    {
+     "id": "M-04",
+     "tier": "P",
+     "action": "Stop the Fanatec service in Windows Services and start it; then end its process in Task Manager",
+     "ask": []
+    }
+   ]
+  },
+  {
+   "id": "S2",
+   "title": "USB pedals, shifter, handbrake",
+   "before": "Only with USB pedals, shifter or handbrake. Keep them unplugged until the first step.",
+   "steps": [
+    {
+     "id": "P-01",
+     "tier": "P",
+     "action": "Plug in the USB pedals (and adapter)",
+     "ask": []
+    },
+    {
+     "id": "P-02",
+     "tier": "C",
+     "action": "Set the brake force slider to 30, then to 100",
+     "ask": []
+    },
+    {
+     "id": "P-03",
+     "tier": "C",
+     "action": "Switch manual pedal calibration on, set the throttle and brake end points, switch it off",
+     "ask": []
+    },
+    {
+     "id": "P-04",
+     "tier": "C",
+     "action": "Set handbrake minimum and maximum and open the shifter page (don't run the gear wizard unless you want to)",
+     "ask": []
+    },
+    {
+     "id": "P-05",
+     "tier": "P",
+     "action": "Run the pedal vibration test",
+     "ask": []
+    }
+   ]
+  },
+  {
+   "id": "S3",
+   "title": "Podium pedals",
+   "before": "Only with Podium Pedals. Keep them unplugged until the first step.",
+   "steps": [
+    {
+     "id": "Q-01",
+     "tier": "P",
+     "action": "Open the pedals page and expand each card",
+     "ask": []
+    },
+    {
+     "id": "Q-02",
+     "tier": "C",
+     "action": "Set brake force to 60 and select clutch curve 3",
+     "ask": []
+    },
+    {
+     "id": "Q-03",
+     "tier": "C",
+     "action": "Save a custom pedal curve",
+     "ask": []
+    },
+    {
+     "id": "Q-04",
+     "tier": "C",
+     "action": "Run the end stop adjustment to the end, then start it again and cancel (NOT factory calibration)",
+     "ask": []
+    },
+    {
+     "id": "Q-05",
+     "tier": "S",
+     "action": "Reset the pedal settings to factory defaults (your pedal settings are lost)",
+     "ask": []
+    }
+   ]
+  }
+ ]
+}
