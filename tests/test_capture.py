@@ -184,6 +184,6 @@ def test_unknown_device_is_recorded_and_flagged():
     report = {"t": 1.0, "pid": 0x0704, "dev": (1, 5), "ep": 0x81, "dir": "in", "how": "interrupt",
               "data": b"\x01\x00"}
     bundle = runner.build_bundle(runner.Runner(), Redactor(names=[]), [report], {}, {})
-    assert bundle.manifest["devices"] == [{"pid": "0x0704", "name": "unknown device state"}]
+    assert bundle.manifest["devices"] == [{"pid": "0x0704", "name": "Unknown device or hardware state"}]
     assert bundle.manifest["warnings"] == ["device(s) in an unknown state: 0x0704"]
     assert [h["pid"] for h in bundle.hid] == ["0x0704"]
