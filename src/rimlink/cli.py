@@ -18,6 +18,11 @@ def parser():
     cap.add_argument("--password", default="password", help="broker password (the app's shipped default)")
     cap.add_argument("--log-dir", help="default: %%PUBLIC%%\\Fanatec Logs")
     cap.add_argument("--out", default=".", help="folder for the result")
+    mon = sub.add_parser("monitor", help="Linux: show what the wheel does (read-only)")
+    mon.add_argument("--sim", action="store_true", help="use the built-in virtual base")
+    mon.add_argument("--record", metavar="DIR", help="also write a device log bundle to this folder")
+    mon.add_argument("--seconds", type=float, help="stop after this time (default: Ctrl+C)")
+    sub.add_parser("virtual", help="Linux, root: create a virtual base as a hidraw device")
     bun = sub.add_parser("bundle", help="inspect or check a capture bundle")
     bsub = bun.add_subparsers(dest="action", required=True)
     bsub.add_parser("show", help="what is in it").add_argument("file")
@@ -63,6 +68,84 @@ def check(args):
     return 0
 
 
+def drain(number, dev, decoder, log):
+    """Handles what has arrived and returns False once the device is gone."""
+    timeout = 0.05
+    while True:
+        try:
+            report = dev.read(timeout)
+        except OSError:
+            return False
+        if not report:
+            return True
+        if log:
+            log.record(number, dev.info, report)
+        for name, value in decoder.feed(report).items():
+            print("%d: %s = %s" % (number, name, value))
+        timeout = 0
+
+
+def monitor(args):
+    import time
+
+    from rimlink.backends.fanatec import sim
+    from rimlink.backends.fanatec.device import hidraw
+    from rimlink.backends.fanatec.device.monitor import Decoder
+    from rimlink.core.devicelog import DeviceLog
+
+    try:
+        devices = ([sim.SimTransport(sim.SimBase())] if args.sim
+                   else [hidraw.Hidraw(info) for info in hidraw.find()])
+    except PermissionError as e:
+        print("no permission to read %s (udev rule missing?)" % e.filename, file=sys.stderr)
+        return 1
+    if not devices:
+        print("no Fanatec hidraw device found", file=sys.stderr)
+        return 1
+    log = DeviceLog(args.record) if args.record else None
+    decoders = []
+    for n, dev in enumerate(devices):
+        print("%d: %s pid %04x%s" % (n, dev.info.path, dev.info.pid, " virtual" if dev.info.virtual else ""))
+        decoders.append(Decoder(dev.descriptor))
+        if log:
+            log.device(n, dev.info, dev.descriptor)
+    end = time.monotonic() + args.seconds if args.seconds else float("inf")
+    step = 0
+    connected = dict(enumerate(devices))
+    try:
+        while connected and time.monotonic() < end:
+            if args.sim:
+                devices[0].base.demo(step)
+                devices[0].update()
+                step += 1
+            for n, dev in list(connected.items()):
+                if not drain(n, dev, decoders[n], log):
+                    print("%d: disconnected" % n)
+                    connected.pop(n).close()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for dev in connected.values():
+            dev.close()
+        if log:
+            print(log.close())
+    return 0
+
+
+def virtual():
+    from rimlink.backends.fanatec import sim
+    from rimlink.backends.fanatec.sim import uhid
+
+    try:
+        uhid.run(sim.SimBase(), lambda data: print("written to the device: " + data.hex(" "), flush=True))
+    except PermissionError:
+        print("/dev/uhid needs root", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
@@ -77,6 +160,10 @@ def main(argv=None):
                     print("  %-6s [%s] %s" % (step["id"], step["tier"], step["action"]))
             return 0
         return runner.capture(args)
+    if args.command == "monitor":
+        return monitor(args)
+    if args.command == "virtual":
+        return virtual()
     if args.action == "show":
         from rimlink.core.bundle import Bundle
 
