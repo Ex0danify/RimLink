@@ -23,7 +23,13 @@ def _table():
     return json.loads((Path(__file__).parent / "rims.json").read_text())
 
 
+def name_of(rim_id):
+    """The product name for the rim number the original app uses, or an empty string."""
+    return next((rim["name"] for rim in _table().values() if rim["id"] == rim_id), "")
+
+
 def lookup(raw_id, module=0):
+    """The rim for the raw id the base reports."""
     if not raw_id:
         return NO_RIM
     entry = _table().get(str(raw_id))

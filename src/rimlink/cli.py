@@ -23,6 +23,13 @@ def parser():
     mon.add_argument("--record", metavar="DIR", help="also write a device log bundle to this folder")
     mon.add_argument("--seconds", type=float, help="stop after this time (default: Ctrl+C)")
     sub.add_parser("virtual", help="Linux, root: create a virtual base as a hidraw device")
+    run = sub.add_parser("run", help="Linux: start the service and the window (read-only)")
+    run.add_argument("--sim", action="store_true", help="use the built-in virtual base")
+    run.add_argument("--record", metavar="DIR", help="write a device log bundle to this folder")
+    run.add_argument("--port", type=int, default=1883, help="port of the private broker")
+    run.add_argument("--no-ui", action="store_true", help="service only, stop with Ctrl+C")
+    window = sub.add_parser("ui", help="Linux: open only the window")
+    window.add_argument("--port", type=int, default=1883)
     bun = sub.add_parser("bundle", help="inspect or check a capture bundle")
     bsub = bun.add_subparsers(dest="action", required=True)
     bsub.add_parser("show", help="what is in it").add_argument("file")
@@ -136,6 +143,43 @@ def monitor(args):
     return 0
 
 
+def run_app(args):
+    import time
+
+    from rimlink.backends.fanatec.service.runner import Runner
+    from rimlink.core.broker import Broker, BrokerError
+
+    ui = None
+    if not args.no_ui:
+        try:
+            from rimlink.backends.fanatec.ui import app as ui
+        except ImportError:
+            print("the window needs PySide6: pip install 'rimlink[ui]'", file=sys.stderr)
+            return 1
+    broker = Broker(args.port)
+    try:
+        broker.start()
+    except BrokerError as error:
+        print(error, file=sys.stderr)
+        return 1
+    runner = Runner(args.port, simulate=args.sim, record=args.record)
+    status = 0
+    try:
+        runner.start()
+        if ui:
+            status = ui.run(args.port)
+        while not ui:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass  # the normal way to stop without a window
+    finally:
+        recording = runner.stop()
+        broker.stop()
+        if recording:
+            print(recording)
+    return status
+
+
 def virtual():
     from rimlink.backends.fanatec import sim
     from rimlink.backends.fanatec.sim import uhid
@@ -168,6 +212,12 @@ def main(argv=None):
         return monitor(args)
     if args.command == "virtual":
         return virtual()
+    if args.command == "run":
+        return run_app(args)
+    if args.command == "ui":
+        from rimlink.backends.fanatec.ui import app as ui
+
+        return ui.run(args.port)
     if args.action == "show":
         from rimlink.core.bundle import Bundle
 

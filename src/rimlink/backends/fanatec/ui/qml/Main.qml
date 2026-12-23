@@ -1,0 +1,85 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Window
+
+Window {
+    id: window
+    readonly property var now: bridge.state
+
+    width: 1100
+    height: 720
+    minimumWidth: 900
+    minimumHeight: 600
+    visible: true
+    title: "RimLink"
+    color: "#12151b"
+
+    RowLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        Rectangle {
+            Layout.fillHeight: true
+            Layout.preferredWidth: 180
+            color: "#171a21"
+
+            Column {
+                anchors.fill: parent
+                anchors.margins: 16
+                spacing: 16
+
+                Text { text: "RimLink"; color: "white"; font.pixelSize: 22; font.bold: true }
+                Rectangle {
+                    width: parent.width
+                    height: 40
+                    radius: 10
+                    color: "#262b36"
+                    Text { anchors.centerIn: parent; text: qsTrId("home"); color: "white" }
+                }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.margins: 24
+            spacing: 16
+
+            RowLayout {
+                spacing: 12
+
+                Column {
+                    Layout.fillWidth: true
+                    Text {
+                        text: window.now.connected ? window.now.baseName : qsTrId("noDevice")
+                        color: "white"
+                        font.pixelSize: 24
+                        font.bold: true
+                    }
+                    Text {
+                        visible: window.now.connected
+                        color: "#8b93a7"
+                        text: [window.now.rimName || qsTrId("noSteering"),
+                               window.now.firmware ? qsTrId("firmwareVersion").arg(window.now.firmware)
+                                                   : qsTrId("modelUnknown")].join("  ·  ")
+                    }
+                }
+                Lamp { on: false; label: qsTrId("readOnly") }
+            }
+
+            Text {
+                visible: !window.now.serviceOnline
+                text: qsTrId("serviceOffline")
+                color: "#ffb454"
+            }
+
+            WheelPage {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                now: window.now
+                visible: window.now.connected
+            }
+            Item { Layout.fillHeight: true; visible: !window.now.connected }
+        }
+    }
+}

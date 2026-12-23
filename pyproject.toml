@@ -25,6 +25,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 "rimlink.backends.fanatec.capture" = ["sessions.json"]
 "rimlink.backends.fanatec.protocol" = ["rims.json"]
+"rimlink.backends.fanatec.ui" = ["qml/*.qml", "i18n/*.ts", "i18n/*.qm"]
 
 [tool.ruff]
 line-length = 110

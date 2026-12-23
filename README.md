@@ -25,10 +25,15 @@ Wine.
 
 ## Status
 
-**Under development.** There is no Linux app to install or try yet. The current work is a
-detailed specification of how the official app talks to the hardware, so the
-implementation can be written from scratch. Features will be enabled one by one once they
-have been tested on real hardware.
+**Under development.** There is an early, read-only preview that shows what your wheel does.
+It sends nothing to the device and has not been tried on real hardware yet. Features will be
+enabled one by one once they have been tested.
+
+To try it you need Python 3.12 or newer and Mosquitto from your distribution.
+
+    pip install '.[ui]'
+    rimlink run          # with a wheel base
+    rimlink run --sim    # with a virtual one
 
 ## Help wanted: hardware captures
 
