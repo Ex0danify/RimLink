@@ -6,6 +6,7 @@ import re
 import struct
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import dpkt
 import pytest
@@ -13,6 +14,7 @@ from rich.console import Console
 
 from rimlink import cli
 from rimlink.backends.fanatec.capture import host, runner, usbpcap
+from rimlink.backends.fanatec.capture import screen as screen_module
 from rimlink.backends.fanatec.capture.screen import Screen
 from rimlink.core.bundle import Bundle
 from rimlink.core.redact import Redactor
@@ -271,3 +273,13 @@ def test_each_task_gets_a_screen_with_the_checklist():
     assert "C: Steering  (section 1 of 1)" in last
     assert "[x] C-01" in last and "[-] C-02" in last and " >  C-03" in last
     assert max(map(len, last.splitlines())) <= 60  # a long task is cut: one line each
+
+
+@pytest.mark.parametrize("system, expected", [("nt", ["cls"]), ("posix", [])])
+def test_screen_is_wiped_with_cls_on_windows(monkeypatch, system, expected):
+    ran = []
+    monkeypatch.setattr(screen_module, "os", SimpleNamespace(name=system, system=ran.append))
+    out = io.StringIO()
+    Screen(Console(file=out, force_terminal=True, legacy_windows=False)).clear()
+    assert ran == expected
+    assert ("\x1b[2J" in out.getvalue()) == (system == "posix")  # elsewhere rich clears by itself
