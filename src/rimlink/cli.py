@@ -69,7 +69,7 @@ def check(args):
 
 
 def drain(number, dev, decoder, log):
-    """Handle what has arrived. -> False once the device is gone."""
+    """Handles what has arrived and returns False once the device is gone."""
     timeout = 0.05
     while True:
         try:

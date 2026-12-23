@@ -13,7 +13,7 @@ class Decoder:
         self.state = {}
 
     def feed(self, report):
-        """-> {name: new value} for what this report changed."""
+        """Returns the new value of everything this report changed, by name."""
         system = sysreport.parse(report)
         if system:
             values = {k: v for k, v in system.to_dict().items() if k != "base_type"}

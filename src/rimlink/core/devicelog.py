@@ -1,7 +1,7 @@
-"""Record what a running app reads from devices, in the capture bundle format.
+"""Records what a running app reads from devices, in the capture bundle format.
 
-Rows are appended to a .jsonl file as they arrive, so a crash keeps them; close() makes the bundle.
-Only input reports are visible this way: what the driver or other programs send is not."""
+Rows go to a .jsonl file as they arrive, so they survive a crash, and close() makes the bundle.
+It only sees input reports, not what the driver or other programs send."""
 import json
 import platform
 import time
@@ -36,7 +36,7 @@ class DeviceLog:
         self._write(row)
 
     def close(self):
-        """-> path of the bundle."""
+        """Returns the path of the bundle."""
         self._file.close()
         manifest = {"tool": "rimlink device log", "kernel": platform.release(), "devices": self._devices,
                     "skipped_repeats": self._repeats, "warnings": []}

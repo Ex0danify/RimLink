@@ -26,7 +26,7 @@ def input_event(report):
 
 
 def written(event):
-    """-> the bytes a program sent to the virtual device, or None for other events."""
+    """Returns the bytes a program sent to the virtual device, or None for other events."""
     kind = struct.unpack_from("<I", event)[0]
     if kind == OUTPUT:
         size = struct.unpack_from("<H", event, 4 + 4096)[0]
@@ -38,7 +38,7 @@ def written(event):
 
 
 def reply_for(event):
-    """-> the answer the kernel is waiting for, or None if it expects none."""
+    """Returns the answer the kernel is waiting for, or None if it expects none."""
     kind, request = struct.unpack_from("<II", event)
     if kind == SET_REPORT:
         return struct.pack("<IIH", SET_REPORT_REPLY, request, 0)

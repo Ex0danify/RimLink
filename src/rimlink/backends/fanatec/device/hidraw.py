@@ -1,4 +1,4 @@
-"""Find Fanatec hidraw nodes and read them. Read-only: nodes are opened O_RDONLY and there is no write()."""
+"""Finds Fanatec hidraw nodes and reads them. Nothing here can write to a device."""
 import os
 import select
 from dataclasses import dataclass
@@ -18,7 +18,7 @@ class DeviceInfo:
 
 
 def find(sysfs=SYSFS):
-    """-> Fanatec hidraw devices, real (USB) and virtual."""
+    """Returns the Fanatec hidraw devices, both real (USB) and virtual."""
     found = []
     for node in sorted(Path(sysfs).glob("hidraw*")):
         try:
@@ -39,7 +39,7 @@ class Hidraw:
         self._fd = os.open(info.path, os.O_RDONLY | os.O_NONBLOCK)
 
     def read(self, timeout=0.1):
-        """-> one input report, or None if nothing arrived in time. OSError when unplugged."""
+        """Returns one input report, or None if nothing arrived in time. Raises OSError on unplug."""
         if not select.select([self._fd], [], [], timeout)[0]:
             return None
         return os.read(self._fd, 4096)

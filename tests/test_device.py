@@ -15,7 +15,7 @@ from rimlink.core.devicelog import DeviceLog
 
 
 def test_descriptor_padding_signed_and_report_ids():
-    # report 2: 3 buttons, 5 padding bits, one signed 8-bit X
+    # report 2 has 3 buttons, 5 padding bits and one signed 8-bit X
     fields = hid.input_fields(bytes.fromhex(
         "8502" "0509190129031500250175019503" "8102" "750595018103"
         "05010930158125 7f750895018102".replace(" ", "")))[2]

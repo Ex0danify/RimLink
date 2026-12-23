@@ -1,6 +1,6 @@
 """Virtual hardware. SimBase holds the state and builds reports; uhid.py exposes it as a hidraw node.
 
-The report descriptor and the button numbering are stand-ins: we have not captured the real ones yet."""
+The report descriptor and the button numbering are stand-ins until we capture the real ones."""
 import queue
 
 from ..device.hidraw import DeviceInfo
