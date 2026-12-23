@@ -21,7 +21,7 @@
     {
      "id": "A-03",
      "tier": "P",
-     "action": "Visit each page in the app's navigation once",
+     "action": "Visit each page in the app's navigation once, except the firmware page",
      "ask": []
     },
     {
@@ -144,7 +144,7 @@
     {
      "id": "D-01",
      "tier": "P",
-     "action": "Turn the wheel slowly: full left, centre, full right",
+     "action": "Open the Home page, then turn the wheel slowly: full left, centre, full right",
      "ask": []
     },
     {
@@ -252,7 +252,7 @@
     {
      "id": "F-02",
      "tier": "P",
-     "action": "In the display settings change the speed and gear priorities",
+     "action": "In the display settings change the speed and gear priorities, then set both back as they were",
      "ask": []
     }
    ]
@@ -354,7 +354,9 @@
      "tier": "P",
      "action": "Start the game and drive one lap: full rev range, rev limiter, pit lane",
      "ask": [
-      "Did rev LEDs, flags and display work while driving?"
+      "Did the rev LEDs work while driving?",
+      "Did the flag LEDs work?",
+      "What did the display show while driving, and near the rev limiter?"
      ]
     },
     {

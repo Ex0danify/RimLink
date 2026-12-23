@@ -20,17 +20,20 @@ The tool does not put anything back. Before you start:
 - This repository.
 - Optional but very helpful: [USBPcap](https://desowin.org/usbpcap/) (reboot after installing).
   It records the bytes sent to the wheel. USB capture sees **every** device on a hub, keyboards
-  included: the tool keeps only Fanatec devices and deletes the raw file when it finishes. Unplug
-  webcams and USB disks, or the temporary file gets very large.
+  included: the tool keeps only Fanatec devices and drops everything else as it arrives, so
+  nothing of your other devices is saved. Don't run Wireshark or USBPcapCMD yourself during the
+  session: a hub can be recorded by one program only, and the tool then cannot record it.
 
 ## Run
 
 1. Start the Fanatec app.
 2. Double-click `capture.bat`. With USBPcap: right-click it, "Run as administrator".
-3. **First step, required:** in the Fanatec app open Settings, then LOG SETTINGS, and tick
+3. With USBPcap, the tool first checks that it can see the wheel base, so have the base plugged in
+   and switched on. If the check fails it tells you why; see "If the USB check fails" below.
+4. **Required:** in the Fanatec app open Settings, then LOG SETTINGS, and tick
    SELECT ALL. Without this the app logs next to nothing. **Set it back when you are done** (untick,
    or DEFAULT LOG SETTINGS): the app's log files grow quickly while everything is on.
-4. Follow the prompts. Each step tells you what to do in the official app.
+5. Follow the prompts. Each step tells you what to do in the official app.
    - `s` skips a step, `q` finishes and saves. You can stop at any time.
    - Ordinary setting changes start with Enter. Steps marked as changing stored settings (tuning
      values, profiles, calibration modes) need you to type `yes`, steps that move the motor `move`.
@@ -40,7 +43,21 @@ The tool does not put anything back. Before you start:
 To run only some sections: `capture.bat --sessions A,B,E` (list them with `capture.bat
 --list`). A first run of `A,C,E` takes the least effort and is already useful.
 
-**Never update firmware during a session.** Decline every update prompt.
+**Never update firmware during a session.** Decline every update prompt, and don't open the
+firmware page of the app: that alone starts the firmware updater.
+
+### If the USB check fails
+
+The tool lists each USB hub and what went wrong there. Most often:
+
+- Another program is recording a hub: close Wireshark and every USBPcapCMD window, press Enter.
+- The base's USB controller is not visible to USBPcap: plug the base into another USB port,
+  directly on the computer and not through a hub, then press Enter.
+- Some USB controllers need this once: open an administrator prompt, run
+  `"C:\Program Files\USBPcap\USBPcapCMD.exe" -I`, restart Windows, and start the tool again.
+  It briefly restarts the USB controllers it changes (keyboard and mouse included).
+
+`n` carries on without USB; the rest of the session is still useful.
 
 ## Share
 
@@ -54,22 +71,20 @@ The result is `captures\rimlink-capture-<date>.zip`. Open it and look before you
 User and computer names, serial numbers, mail and LAN addresses are replaced automatically, but
 no automatic filter is perfect. Attach the zip to a GitHub issue when you are happy with it.
 
-If the tool window was closed by force, delete any `captures\raw-*` folder: it can contain data
-from other USB devices (the next run also removes it).
-
 ## All steps
 
 This is everything the tool can ask you to do, so you can decide beforehand what to skip.
 **ordinary** steps start with Enter, **stored** steps need `yes`, **motor** steps need `move`,
 **optional** steps only appear with `--include-optional` and need `yes`. With USB recording there
-is one more step before the sections: set the clutch bite point to 37 (needs `yes`).
+are two more steps before the sections: the automatic USB check, and setting the clutch bite point
+to 37 (needs `yes`), which tells you whether the app's commands to the base are recorded.
 
 At `[wait 30 s]` the tool counts down by itself, beeps and carries on; Ctrl+C stops only that wait.
 Do what is written before it first, then press Enter to start the countdown.
 A step that is nothing but a wait starts on its own: don't touch anything.
 
 <!-- tools/gen_sessions.py builds the tool's step list from the tables below. Describe only what the
-     tester does and sees, Keep step ids! -->
+     tester does and sees. Keep step ids! Several questions in one cell: separate them with <br>. -->
 
 ### A. Attach and startup
 
@@ -79,7 +94,7 @@ Start with the app and its services running and the wheel base UNPLUGGED.
 |---|---|---|---|
 | A-01 | ordinary | Plug in the wheel base with your rim attached and power it on [wait 60 s] |  |
 | A-02 | ordinary | Open the Fanatec app on the Home page and stay there [wait 30 s] |  |
-| A-03 | ordinary | Visit each page in the app's navigation once |  |
+| A-03 | ordinary | Visit each page in the app's navigation once, except the firmware page |  |
 | A-04 | ordinary | [wait 60 s] |  |
 | A-05 | optional | CSW V2 base only: switch the CSW V2 compatibility setting and replug the base |  |
 
@@ -111,7 +126,7 @@ Start with the app and its services running and the wheel base UNPLUGGED.
 
 | step | kind | what you do | we ask afterwards |
 |---|---|---|---|
-| D-01 | ordinary | Turn the wheel slowly: full left, centre, full right |  |
+| D-01 | ordinary | Open the Home page, then turn the wheel slowly: full left, centre, full right |  |
 | D-02 | ordinary | On the function test page press each rim button and rotary once | Which buttons and rotaries did you press, in which order? |
 | D-03 | ordinary | Press brake, throttle and clutch fully, one at a time | Did the app's bars follow all three pedals? |
 | D-04 | ordinary | Switch mouse emulation on, use each mapped control once, move the stick, switch it off |  |
@@ -134,7 +149,7 @@ Start with the app and its services running and the wheel base UNPLUGGED.
 | step | kind | what you do | we ask afterwards |
 |---|---|---|---|
 | F-01 | ordinary | Press the display test button on the function test page | What did the display show? |
-| F-02 | ordinary | In the display settings change the speed and gear priorities |  |
+| F-02 | ordinary | In the display settings change the speed and gear priorities, then set both back as they were |  |
 
 ### G. ITM pages
 
@@ -171,7 +186,7 @@ Needs one game (for example Assetto Corsa) or the app's telemetry demo.
 | step | kind | what you do | we ask afterwards |
 |---|---|---|---|
 | J-01 | ordinary | Play, pause and stop the telemetry demo |  |
-| J-02 | ordinary | Start the game and drive one lap: full rev range, rev limiter, pit lane | Did rev LEDs, flags and display work while driving? |
+| J-02 | ordinary | Start the game and drive one lap: full rev range, rev limiter, pit lane | Did the rev LEDs work while driving?<br>Did the flag LEDs work?<br>What did the display show while driving, and near the rev limiter? |
 | J-03 | ordinary | Restart the Fanatec service, keep the app closed, then drive and shift once | What did the rev LEDs do on the first shift? |
 | J-04 | ordinary | With engine vibration on, hit the rev limiter repeatedly |  |
 | J-05 | ordinary | Quit the game [wait 30 s] |  |

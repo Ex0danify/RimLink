@@ -25,8 +25,8 @@ def parse(text):
             continue
         elif line.startswith("|"):
             sid, kind, action, question = (c.strip() for c in line.strip("|").split("|"))
-            cur["steps"].append({"id": sid, "tier": TIERS[kind], "action": action,
-                                 "ask": [question] if question else []})
+            cur["steps"].append({"id": sid, "tier": TIERS[kind], "action": action,  # <br> = one more question
+                                 "ask": [q.strip() for q in question.split("<br>") if q.strip()]})
         else:
             cur["before"] = (cur["before"] + " " + line).strip()
     return sessions

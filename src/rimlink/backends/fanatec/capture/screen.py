@@ -26,11 +26,13 @@ class Screen:
         else:
             self.console.clear()
 
-    def show(self, sections, section, steps, state, current=None, notes=(), recorded=0):
-        """steps: (id, one line of text); state: {step or section id: "done" | "skip"}."""
+    def show(self, sections, section, steps, state, current=None, notes=(), recorded=0, usb=None):
+        """steps: (id, one line of text); state: {step or section id: "done" | "skip"};
+        usb: Fanatec USB reports so far, None when USB is not recorded."""
         self.clear()
         at = [s["id"] for s in sections].index(section["id"])
-        self._line(Text.assemble(("RimLink capture", "bold"), "   app messages recorded: %d" % recorded))
+        self._line(Text.assemble(("RimLink capture", "bold"), "   app messages recorded: %d" % recorded,
+                                 "   USB reports: %d" % usb if usb is not None else ""))
         trail = Text()
         for s in sections:
             style = "reverse bold" if s is section else BOX[state.get(s["id"])][1]

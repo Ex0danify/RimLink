@@ -4,6 +4,7 @@ import io
 import json
 import re
 import struct
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,9 +18,11 @@ from rimlink.backends.fanatec.capture import host, runner, usbpcap
 from rimlink.backends.fanatec.capture import screen as screen_module
 from rimlink.backends.fanatec.capture.screen import Screen
 from rimlink.core.bundle import Bundle
+from rimlink.core.pcap import PcapStream
 from rimlink.core.redact import Redactor
 
 SPEC = Path(__file__).resolve().parent.parent / ".local/rea/spec"
+FAKE_USBPCAPCMD = Path(__file__).resolve().parent / "fake_usbpcapcmd.py"
 
 
 class FakeSubscriber:
@@ -52,7 +55,7 @@ def device_descriptor(dev, vid, pid):
     return usb_packet(1, dev, 0x80, 2, desc, 1, stage=3)
 
 
-def write_pcap(path, t):
+def write_pcap(path, t, fanatec=True):
     system = bytearray(64)
     system[0:3], system[24] = b"\xff\x08\x0a", 7
     packets = [
@@ -63,24 +66,28 @@ def write_pcap(path, t):
         usb_packet(1, 6, 0x81, 1, b"SECRETKEY", 1),  # the keyboard
         usb_packet(1, 9, 0x81, 1, b"UNKNOWNDEV", 1),  # no descriptor seen
     ]
+    if not fanatec:
+        packets = packets[1:2] + packets[4:5]
     with open(path, "wb") as f:
         writer = dpkt.pcap.Writer(f, linktype=249, snaplen=65535)
         for packet_bytes in packets:
             writer.writepkt(packet_bytes, ts=t)
 
 
-class FakeUsb:
-    def __init__(self, exe, directory):
-        self.path = usbpcap.Path(directory) / "raw-usb-1.pcap"
-
-    def start(self):
-        write_pcap(self.path, time.time())
-
-    def stop(self):
-        pass
-
-    def collect(self):
-        return usbpcap.read_captures([self.path])
+def fake_hubs(monkeypatch, folder, hubs):
+    """hubs: {hub name: "base" | "keyboard" | "busy" | "silent"} -> USBPcapCMD stand-ins."""
+    folder.mkdir()
+    for name, kind in hubs.items():
+        if kind in ("base", "keyboard"):
+            write_pcap(folder / (name + ".pcap"), time.time(), fanatec=kind == "base")
+        elif kind == "busy":
+            (folder / (name + ".err")).write_text("Couldn't open device - 32\n")
+        elif kind == "silent":  # running, but has written nothing
+            (folder / (name + ".err")).write_text("")
+            (folder / (name + ".hang")).write_text("")
+    monkeypatch.setattr(usbpcap, "interfaces", lambda exe: [r"\\.\%s" % n for n in hubs])
+    monkeypatch.setattr(usbpcap, "command", lambda exe, device: [sys.executable, str(FAKE_USBPCAPCMD),
+                                                                  str(folder), device])
 
 
 def run(tmp_path, monkeypatch, argv, tester):
@@ -108,7 +115,7 @@ def run(tmp_path, monkeypatch, argv, tester):
 def test_session_with_usb(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(usbpcap, "find_exe", lambda: "USBPcapCMD.exe")
     monkeypatch.setattr(usbpcap, "is_admin", lambda: True)
-    monkeypatch.setattr(usbpcap, "UsbRecorder", FakeUsb)
+    fake_hubs(monkeypatch, tmp_path / "hubs", {"USBPcap1": "busy", "USBPcap2": "base"})
 
     def tester(prompt, broker, log):
         if "accept" in prompt:
@@ -125,6 +132,11 @@ def test_session_with_usb(tmp_path, monkeypatch, capsys):
 
     b = run(tmp_path, monkeypatch, ["--usb", "--sessions", "c"], tester)
     assert b.manifest["usb_sync_ok"] and not b.manifest["warnings"], b.manifest
+    assert [(s["event"], s.get("text")) for s in b.steps if s["step"] == "S0-USB"] == [
+        ("start", None), ("done", "USBPcap2: 0x0020 " + usbpcap.product_name(0x20))]
+    hubs = {h["hub"]: h for h in b.manifest["usb_hubs"]}
+    assert not hubs["USBPcap1"]["opened"] and "Couldn't open device - 32" in hubs["USBPcap1"]["errors"]
+    assert hubs["USBPcap2"]["fanatec"] == ["0x0020"] and hubs["USBPcap2"]["unidentified_reports"] == 1
     assert [d["pid"] for d in b.manifest["devices"]] == ["0x0020"]
     assert b.manifest["system_reports"][0]["base_type_name"] == "CSLDD"
     assert {h["pid"] for h in b.hid} == {"0x0020"} and len(b.hid) == 2
@@ -139,6 +151,68 @@ def test_session_with_usb(tmp_path, monkeypatch, capsys):
         capsys.readouterr()
         assert cli.main(["bundle", "check", str(bundle), "--spec", str(SPEC)]) == 0
         assert "clutch-bite-point-50" in capsys.readouterr().out
+
+
+def test_usb_check_explains_and_lets_the_tester_go_on_without(tmp_path, monkeypatch):
+    monkeypatch.setattr(usbpcap, "find_exe", lambda: "USBPcapCMD.exe")
+    monkeypatch.setattr(usbpcap, "is_admin", lambda: True)
+    monkeypatch.setattr(runner, "USB_CHECK_SECONDS", 0.5)
+    fake_hubs(monkeypatch, tmp_path / "hubs", {"USBPcap1": "busy", "USBPcap2": "keyboard"})
+    checks = []
+
+    def tester(prompt, broker, log):
+        if "accept" in prompt:
+            return "yes"
+        if "check again" in prompt:
+            checks.append(prompt)
+            return "" if len(checks) == 1 else "n"  # look once more, then give up
+        if "SELECT ALL" in prompt:
+            return "c"
+        return "q" if "Run this section" in prompt else ""
+
+    b = run(tmp_path, monkeypatch, ["--usb"], tester)
+    assert len(checks) == 2 and not b.manifest["usb"] and not b.hid
+    assert "USB recording switched off: no Fanatec device found" in b.manifest["warnings"]
+    assert [(s["step"], s["event"]) for s in b.steps if s["step"] in ("S0-USB", "S0-SYNC")] == [
+        ("S0-USB", "start"), ("S0-USB", "skip"), ("S0-SYNC", "skip")]
+    hubs = {h["hub"]: h for h in b.manifest["usb_hubs"]}
+    assert hubs["USBPcap2"]["opened"] and hubs["USBPcap2"]["devices"] == 1 and not hubs["USBPcap2"]["fanatec"]
+
+
+def test_recorder_names_the_hub_with_the_base_and_why_others_record_nothing(tmp_path, monkeypatch):
+    fake_hubs(monkeypatch, tmp_path / "hubs", {"USBPcap1": "busy", "USBPcap2": "base", "USBPcap3": "silent"})
+    usb = usbpcap.UsbRecorder("USBPcapCMD.exe")
+    usb.start()
+    try:
+        assert usb.wait_for_fanatec(10)
+        deadline = time.monotonic() + 10
+        while len(usb.problems()) < 2 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert usb.fanatec() == {"USBPcap2": [0x0020]}
+        assert usb.problems() == [
+            "USBPcap1: another program is recording this hub (Wireshark or a USBPcapCMD window): close it",
+            "USBPcap3: USBPcapCMD has sent nothing"]
+        assert usb.seen_out(runner.SYNC_FRAME)
+    finally:
+        usb.stop()
+    reports, warnings = usb.collect()
+    assert [(r["dir"], r["pid"], r["file"]) for r in reports] == [("out", 0x20, "USBPcap2"),
+                                                                  ("in", 0x20, "USBPcap2")]
+    assert not warnings and b"SECRETKEY" not in b"".join(r["data"] for r in reports)
+    assert [h["opened"] for h in usb.status()] == [False, True, False]
+
+
+@pytest.mark.parametrize("cut", [0, 10, 30, 51])
+def test_live_stream_ends_after_the_last_whole_record(tmp_path, cut):
+    path = tmp_path / "hub.pcap"
+    write_pcap(path, 1000.0)
+    raw = path.read_bytes()
+    stream = PcapStream(io.BytesIO(raw[:len(raw) - cut]))
+    got = list(stream)
+    assert stream.opened and len(got) == (6 if cut == 0 else 5) and got[0][1] == 249
+    assert not list(PcapStream(io.BytesIO(raw[:20])))  # header cut off: nothing, no error
+    with pytest.raises(ValueError):
+        list(PcapStream(io.BytesIO(b"Couldn't open device - 32\r\n" + bytes(40))))
 
 
 def test_motor_step_needs_consent_and_quit_saves(tmp_path, monkeypatch):
