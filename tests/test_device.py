@@ -29,13 +29,22 @@ def test_virtual_base_is_decoded():
     decoder = Decoder(dev.descriptor)
     system = decoder.feed(dev.read(0))
     assert (system["base_type_name"], system["rim_id"], system["base_fw"]) == ("CSDDPLUS", 0x14, "2.12.3.2")
-    assert decoder.feed(dev.read(0)) == {"buttons": [], "x": 0x8000, "y": 0, "z": 0, "rz": 0, "rx": 0,
-                                         "ry": 0, "slider": 0, "hat": 8}
-    base.pressed = {1, 128}
+    # 117 is the motor firmware, which shares its byte with the last buttons
+    assert decoder.feed(dev.read(0)) == {"buttons": [117], "x": 0x8000, "y": 0xFFFF, "z": 0xFFFF,
+                                         "rz": 0xFFFF, "rx": -1, "ry": 0, "slider": 0, "hat": 8}
+    base.pressed = {1, 108}
     base.axes[0x30] = 100
     dev.update()
-    assert decoder.feed(dev.read(0)) == {"buttons": [1, 128], "x": 100}
+    assert decoder.feed(dev.read(0)) == {"buttons": [1, 108, 117], "x": 100}
     assert dev.read(0) is None
+
+
+def test_virtual_base_sends_what_a_real_one_does():
+    """A ClubSport DD+ with an RS rim and no pedals, nothing pressed."""
+    base = sim.SimBase()
+    base.axes[0x30] = 0x8027
+    assert base.joystick_report() == bytes.fromhex(
+        "01080000000000000000000000000000012780ffffffffffffff00ff00011404020c")
 
 
 def test_record_while_monitoring(tmp_path, capsys):

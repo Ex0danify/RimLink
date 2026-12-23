@@ -68,7 +68,8 @@ class Base:
         axes = {f.usage: f.read(report) for f in fields if f.page == hid.DESKTOP_PAGE}
         pressed = frozenset(f.usage - 1 for f in buttons if f.read(report))
         hat = axes.get(HAT, HAT_CENTRED)
-        stick = (axes[RX], axes[RY]) if RX in axes and RY in axes else None
+        # the joystick counts from 0 to 255 even if the descriptor calls it signed
+        stick = (axes[RX] & 0xFF, axes[RY] & 0xFF) if RX in axes and RY in axes else None
         self.rim.feed(pressed, hat if 0 <= hat < HAT_CENTRED else HAT_CENTRED, stick)
         self.x = axes.get(X, self.x)
 

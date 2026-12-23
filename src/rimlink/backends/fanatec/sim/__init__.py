@@ -1,6 +1,7 @@
 """Virtual hardware. SimBase holds the state and builds reports; uhid.py exposes it as a hidraw node.
 
-The report descriptor and the button numbering are stand-ins until we capture the real ones."""
+Reports are laid out like those of a real ClubSport DD+. Its descriptor was not captured, so ours is
+written to fit them."""
 import queue
 import time
 
@@ -8,9 +9,8 @@ from ..device.hidraw import DeviceInfo
 from ..protocol import rims
 from ..protocol.devices import BaseType
 
-BUTTONS = 128
-AXES = (0x30, 0x31, 0x32, 0x35)  # X (steering), Y, Z, Rz (pedals), 16 bit
-SMALL_AXES = (0x33, 0x34, 0x36)  # Rx, Ry (joystick) and slider, 8 bit
+AXES = (0x30, 0x32, 0x35, 0x31)  # X (steering), then throttle, brake and clutch, 16 bit
+SMALL_AXES = (0x33, 0x34)  # Rx and Ry (joystick), 8 bit
 HAT_CENTRED = 8
 DIAL_BUTTONS = (23, 24)  # HID numbers, left and right
 ROTARY_BUTTONS = (37, 38, 49, 50, 65, 66)  # left and right for rotaries 1 to 3
@@ -19,10 +19,12 @@ DEMO_STEP = 0.05  # seconds
 DESCRIPTOR = bytes.fromhex(
     "05010904a101"  # joystick
     "8501"
-    "0509190129801500250175019580" "8102"  # 128 buttons
-    "05010930093109320935" "150027ffff0000751095048102"  # 4 axes, 16 bit
-    "093309340936" "150026ff00750895038102"  # 3 axes, 8 bit
-    "0939" "15002507750495018142" "750495018103"  # hat and padding
+    "0939" "15002507750495018142"  # hat
+    "05091901297c150025017501957c" "8102"  # 124 buttons
+    "05010930093209350931" "150027ffff0000751095048102"  # 4 axes, 16 bit
+    "09330934" "1581257f750895028102"  # joystick, declared as signed
+    "09360936" "150026ff0095028102"  # 2 sliders
+    "95058103"  # rim id and firmware versions
     "c0"
     "0600ff0901a101"  # vendor collection
     "85ff0901150026ff007508953f8102"
@@ -30,15 +32,17 @@ DESCRIPTOR = bytes.fromhex(
 
 
 class SimBase:
-    """Default profile: what capture C1 reported (ClubSport DD+ with ClubSport Steering Wheel RS)."""
+    """Default profile: ClubSport DD+ with ClubSport Steering Wheel RS, as captured.
+
+    This base leaves out the firmware of its quick release."""
 
     def __init__(self, base_type=BaseType.CSDDPLUS, rim_id=0x14, base_fw=(2, 12, 3, 2),
-                 motor_fw=(1, 0, 2, 2), wqr_fw=(1, 3, 4, 1), rim_fw=(4, 0, 0, 0)):
+                 motor_fw=(1, 0, 2, 2), wqr_fw=(0, 0, 0, 0), rim_fw=(4, 0, 0, 0)):
         self.base_type, self.rim_id = base_type, rim_id
         self.base_fw, self.motor_fw, self.wqr_fw, self.rim_fw = base_fw, motor_fw, wqr_fw, rim_fw
-        self.pressed = set()  # HID button usages, 1..128
-        self.axes = {0x30: 0x8000, 0x31: 0, 0x32: 0, 0x35: 0}
-        self.small_axes = {0x33: 0, 0x34: 0, 0x36: 0}  # the joystick rests at 0
+        self.pressed = set()  # HID button usages, 1..108
+        self.axes = {0x30: 0x8000, 0x31: 0xFFFF, 0x32: 0xFFFF, 0x35: 0xFFFF}  # no pedals
+        self.small_axes = {0x33: 0xFF, 0x34: 0}  # the joystick at rest
         self.hat = HAT_CENTRED
 
     def system_report(self):
@@ -51,10 +55,16 @@ class SimBase:
         return bytes(r)
 
     def joystick_report(self):
-        bits = sum(1 << (n - 1) for n in self.pressed)
-        return b"\x01" + bits.to_bytes(BUTTONS // 8, "little") + b"".join(
-            self.axes[a].to_bytes(2, "little") for a in AXES) + bytes(
-            [*(self.small_axes[a] for a in SMALL_AXES), self.hat])
+        r = bytearray(34)
+        r[0] = 1
+        bits = self.hat | sum(1 << (n + 3) for n in self.pressed)  # the hat takes the first 4 bits
+        r[1:16] = bits.to_bytes(15, "little")
+        r[16] = self.motor_fw[0]  # sits where the last buttons would be
+        r[17:25] = b"".join(self.axes[a].to_bytes(2, "little") for a in AXES)
+        r[25:27] = bytes(self.small_axes[a] for a in SMALL_AXES)
+        r[27:30] = 0xFF, 0x00, 0x01  # always like this at rest
+        r[30:34] = self.rim_id, self.rim_fw[0], *self.base_fw[:2]
+        return bytes(r)
 
     def demo(self, step):
         """Some movement to watch: steering sweeps, buttons, joystick and hat take turns."""

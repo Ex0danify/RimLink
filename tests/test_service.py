@@ -129,6 +129,27 @@ def test_inputs_are_published_only_for_the_open_page():
     assert latest(sent, models.BUTTONS) == {"Buttons": [{"buttonIndex": 0}]}
 
 
+@pytest.mark.parametrize("report, topic, expected", [
+    ("01080800000000000000000000000000011280ffffffffffffff00ff00011404020c", models.BUTTONS, [7]),
+    ("01180000000000000000000000000000010680ffffffffffffff00ff00011404020c", models.BUTTONS, [0]),
+    ("01080000200000000000000000000000012780ffffffffffffff00ff00011404020c", models.BUTTONS, [25]),
+    ("0106000000000000000000000000000001d07fffffffffffffff00ff00011404020c", models.BUTTONS, [86]),
+    ("01080200000000000000000000000000012180ffffffffffffff00ff00011404020c", models.CHANGE, ["sdv"]),
+    ("0108000008000000000000000000000001e27fffffffffffffff00ff02011404020c", models.CHANGE, ["erv"]),
+    ("01080000000000000000000000000000013580ffffffffffffff9cff00011404020c", models.JOYSTICK, ["201"]),
+    ("0108000000000000000000000000000001f67fffffffffffff7c3dff00011404020c", models.JOYSTICK, ["212"]),
+    ("01080000000000000000000000000000012780ffffffffffffff00ff00011404020c", models.JOYSTICK, ["001"]),
+])
+def test_real_reports_give_what_the_original_app_showed(report, topic, expected):
+    service, _, device, sent = service_with_base()
+    drain(service, device)
+    service.report("sim", bytes.fromhex(report))
+    body = latest(sent, topic)
+    shown = [b["buttonIndex"] for b in body["Buttons"]] if topic == models.BUTTONS else [
+        key for key, value in body.items() if value is True]
+    assert shown == expected
+
+
 def test_write_actions_and_garbage_are_ignored():
     service, _, _, sent = service_with_base()
     sent.clear()
