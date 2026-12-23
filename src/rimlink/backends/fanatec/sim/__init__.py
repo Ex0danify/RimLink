@@ -11,6 +11,7 @@ BUTTONS = 128
 AXES = (0x30, 0x31, 0x32, 0x35)  # X (steering), Y, Z, Rz (pedals), 16 bit
 SMALL_AXES = (0x33, 0x34, 0x36)  # Rx, Ry (joystick) and slider, 8 bit
 HAT_CENTRED = 8
+ENCODER_BUTTONS = (37, 38, 49, 50, 65, 66)  # HID numbers, left and right for each of the three
 DEMO_STEP = 0.05  # seconds
 
 DESCRIPTOR = bytes.fromhex(
@@ -57,6 +58,8 @@ class SimBase:
         """Some movement to watch: steering sweeps, buttons, joystick and hat take turns."""
         self.axes[0x30] = (0x8000 + abs(step % 200 - 100) * 600 - 30000) & 0xFFFF
         self.pressed = {step // 10 % 16 + 1} if step % 10 < 5 else set()
+        if step % 20 >= 14:  # the encoders click in between
+            self.pressed.add(ENCODER_BUTTONS[step // 20 % len(ENCODER_BUTTONS)])
         self.hat = step // 20 % 4 * 2 if step % 20 < 10 else HAT_CENTRED
         turn = step // 5 % 8
         circle = (0, 40, 60, 40, 0, 216, 196, 216)

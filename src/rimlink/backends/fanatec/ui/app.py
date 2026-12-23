@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, QTranslator, Signal, Slot
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
 
@@ -72,6 +72,8 @@ def load(app, bridge):
 def run(port):
     app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
     app.setApplicationName("RimLink")
+    app.setDesktopFileName("rimlink")
+    app.setWindowIcon(QIcon(str(HERE / "icon.svg")))
     QQuickStyle.setStyle("Basic")
     bridge = Bridge()
     engine = load(app, bridge)

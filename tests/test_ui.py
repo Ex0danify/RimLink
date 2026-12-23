@@ -24,6 +24,16 @@ def test_state_follows_the_messages():
     assert now == state.initial()
 
 
+def test_the_demo_moves_every_encoder():
+    from rimlink.backends.fanatec import sim
+
+    base, seen = sim.SimBase(), set()
+    for step in range(200):
+        base.demo(step)
+        seen |= base.pressed
+    assert set(sim.ENCODER_BUTTONS) <= seen
+
+
 def test_every_id_is_in_the_compiled_catalogue():
     core = pytest.importorskip("PySide6.QtCore")
     used = set()
