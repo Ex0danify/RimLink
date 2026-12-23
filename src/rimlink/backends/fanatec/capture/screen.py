@@ -1,4 +1,6 @@
 """One screen per task: the section's checklist stays on top, the current task is written below."""
+import os
+
 from rich.console import Console
 from rich.rule import Rule
 from rich.text import Text
@@ -14,9 +16,19 @@ class Screen:
     def _line(self, text):
         self.console.print(text, no_wrap=True, overflow="ellipsis")
 
+    def clear(self):
+        """Wipe the window. rich cannot on the old Windows console (cmd.exe): it only moves the
+        cursor to the top there and writes over the old text, so Windows gets its own `cls`."""
+        if not self.console.is_terminal:
+            return
+        if os.name == "nt":
+            os.system("cls")
+        else:
+            self.console.clear()
+
     def show(self, sections, section, steps, state, current=None, notes=(), recorded=0):
         """steps: (id, one line of text); state: {step or section id: "done" | "skip"}."""
-        self.console.clear()
+        self.clear()
         at = [s["id"] for s in sections].index(section["id"])
         self._line(Text.assemble(("RimLink capture", "bold"), "   app messages recorded: %d" % recorded))
         trail = Text()
