@@ -1,6 +1,7 @@
 """End to end without Windows: fake MQTT client, synthetic USB capture, scripted tester."""
 import importlib.util
 import json
+import re
 import struct
 import time
 from pathlib import Path
@@ -86,6 +87,7 @@ def run(tmp_path, monkeypatch, argv, tester):
     log = logs / "OneFanatecLog-2026-12-23.log"
     log.write_text("old history\n")
     monkeypatch.setattr(host, "windows_version", lambda: "test")
+    monkeypatch.setattr(runner, "SETTLE_SECONDS", 0)
 
     def ask(prompt):
         return tester(prompt, made[-1] if made else None, log)
@@ -187,3 +189,68 @@ def test_unknown_device_is_recorded_and_flagged():
     assert bundle.manifest["devices"] == [{"pid": "0x0704", "name": "Unknown device or hardware state"}]
     assert bundle.manifest["warnings"] == ["device(s) in an unknown state: 0x0704"]
     assert [h["pid"] for h in bundle.hid] == ["0x0704"]
+
+
+def test_tool_waits_for_late_replies_itself():
+    calls = []
+    r = runner.Runner(ask=lambda prompt: calls.append(prompt) or "", say=lambda *_: None,
+                      sleep=calls.append, clock=lambda: len(calls))
+    r.step({"id": "A-03", "tier": "P", "action": "Visit each page", "ask": []})
+    assert calls[2] == runner.SETTLE_SECONDS  # after "Press Enter", before the step is closed
+    assert [(e["event"], e["t"]) for e in r.events] == [("start", 1), ("done", 3)]
+    assert not any("3 seconds" in c for c in calls if isinstance(c, str))
+
+
+def timed(action, ask=None, after_done=None):
+    """Run one step on a fake clock -> (what happened in order, runner)."""
+    now, seen = [1000.0], []
+
+    def sleep(seconds):
+        now[0] += seconds
+
+    def answer(prompt):
+        seen.append(prompt.strip())
+        return ask(prompt) if ask else ""
+
+    r = runner.Runner(ask=answer, say=lambda *_: None, clock=lambda: now[0], sleep=sleep,
+                      tick=lambda text: seen.append(text.split(",")[1].split(" left")[0].strip()))
+    if after_done:
+        r.events.append({"t": now[0] - after_done, "step": "J-02", "event": "done"})
+    r.step({"id": "X-01", "tier": "P", "action": action, "ask": []})
+    return seen, r
+
+
+def test_a_pure_wait_needs_no_input():
+    seen, r = timed("[wait 3 s]")
+    assert seen == ["0:03", "0:02", "0:01"]
+    assert [(e["event"], e["t"]) for e in r.events] == [("start", 1000), ("done", 1003)]
+
+
+def test_wait_between_two_actions_and_at_the_end():
+    seen, _ = timed("Switch off [wait 2 s] Switch on")
+    assert [s.split(" (")[0].split(".")[0] for s in seen] == [
+        "Enter = start, s = skip, q = finish:", "Do it now, then press Enter to start the 2 s countdown:",
+        "0:02", "0:01", "Do it now", "Anything unexpected?"]
+    seen, r = timed("Quit the game [wait 2 s]")
+    assert seen[2:] == ["0:02", "0:01"] and r.events[-1]["event"] == "done"  # nothing asked afterwards
+
+
+def test_wait_counted_from_an_earlier_step():
+    seen, _ = timed("[wait 600 s after J-02] Trigger a flag", after_done=598)
+    assert [s for s in seen if ":" in s[:3]] == ["0:02", "0:01"]
+
+
+def test_ctrl_c_ends_the_wait_not_the_session():
+    def interrupted(_):
+        raise KeyboardInterrupt
+
+    r = runner.Runner(say=lambda *_: None, sleep=interrupted, tick=lambda _: None)
+    r.step({"id": "A-04", "tier": "P", "action": "[wait 60 s]", "ask": []})
+    assert [e["event"] for e in r.events] == ["start", "cut", "done"]
+
+
+def test_every_wait_in_the_step_list_is_one_the_tool_runs():
+    for session in runner.load_sessions()["sessions"]:
+        for step in session["steps"]:
+            rest = runner.WAIT.sub("", step["action"])
+            assert not re.search(r"wait|\d+ (seconds|minutes)", rest), step["id"]

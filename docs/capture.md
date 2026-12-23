@@ -61,6 +61,10 @@ This is everything the tool can ask you to do, so you can decide beforehand what
 **optional** steps only appear with `--include-optional` and need `yes`. With USB recording there
 is one extra first step: set the clutch bite point to 37 (needs `yes`).
 
+At `[wait 30 s]` the tool counts down by itself, beeps and carries on; Ctrl+C stops only that wait.
+Do what is written before it first, then press Enter to start the countdown.
+A step that is nothing but a wait starts on its own: don't touch anything.
+
 <!-- tools/gen_sessions.py builds the tool's step list from the tables below. Describe only what the
      tester does and sees, Keep step ids! -->
 
@@ -70,10 +74,10 @@ Start with the app and its services running and the wheel base UNPLUGGED.
 
 | step | kind | what you do | we ask afterwards |
 |---|---|---|---|
-| A-01 | ordinary | Plug in the wheel base with your rim attached, power it on, wait 60 seconds |  |
-| A-02 | ordinary | Open the Fanatec app and stay on the Home page for 30 seconds |  |
+| A-01 | ordinary | Plug in the wheel base with your rim attached and power it on [wait 60 s] |  |
+| A-02 | ordinary | Open the Fanatec app on the Home page and stay there [wait 30 s] |  |
 | A-03 | ordinary | Visit each page in the app's navigation once |  |
-| A-04 | ordinary | Do nothing for 60 seconds |  |
+| A-04 | ordinary | [wait 60 s] |  |
 | A-05 | optional | CSW V2 base only: switch the CSW V2 compatibility setting and replug the base |  |
 
 ### B. Tuning menu
@@ -118,7 +122,7 @@ Start with the app and its services running and the wheel base UNPLUGGED.
 | E-03 | ordinary | Set LED brightness to 50 % |  |
 | E-04 | ordinary | Set the button colour to orange (255, 165, 0), with brightness 100 and then 50 | Did the buttons look orange? Did 50 % look dimmer? |
 | E-05 | ordinary | Set a constant yellow rev LED colour | Which colour did the rev LEDs show? |
-| E-06 | ordinary | Switch global LED output off, wait 30 seconds, switch it on | Did the LEDs go dark, or keep their last state? |
+| E-06 | ordinary | Switch global LED output off [wait 30 s] Switch global LED output on again | Did the LEDs go dark, or keep their last state? |
 | E-07 | ordinary | With no game running, open the LED status in the app |  |
 | E-08 | ordinary | Set the pit limiter flag interval to 500 ms |  |
 
@@ -167,8 +171,8 @@ Needs one game (for example Assetto Corsa) or the app's telemetry demo.
 | J-02 | ordinary | Start the game and drive one lap: full rev range, rev limiter, pit lane | Did rev LEDs, flags and display work while driving? |
 | J-03 | ordinary | Restart the Fanatec service, keep the app closed, then drive and shift once | What did the rev LEDs do on the first shift? |
 | J-04 | ordinary | With engine vibration on, hit the rev limiter repeatedly |  |
-| J-05 | ordinary | Quit the game and wait 30 seconds |  |
-| J-06 | ordinary | 10 minutes after the lap, trigger a flag or the rev LEDs again |  |
+| J-05 | ordinary | Quit the game [wait 30 s] |  |
+| J-06 | ordinary | [wait 600 s after J-02] Trigger a flag or the rev LEDs again (restart the game if needed) |  |
 
 ### K. Profiles
 
@@ -178,7 +182,7 @@ Needs one game (for example Assetto Corsa) or the app's telemetry demo.
 | K-02 | stored | Create a profile named GT3 wet: save, load, rename, delete it |  |
 | K-03 | ordinary | Export one profile, import it again and open its summary |  |
 | K-04 | stored | Change SEN on the base, then save a profile that includes the tuning menu |  |
-| K-05 | stored | While driving a car that has a bound profile, load another profile by hand, wait 30 seconds, save | Did your manually chosen profile stay loaded? |
+| K-05 | stored | While driving a car that has a bound profile, load another profile by hand [wait 30 s] Save | Did your manually chosen profile stay loaded? |
 | K-06 | ordinary | Change one app setting and the units |  |
 
 ### L. Rim swap
@@ -187,15 +191,15 @@ Needs a second rim.
 
 | step | kind | what you do | we ask afterwards |
 |---|---|---|---|
-| L-01 | ordinary | With the steering wheel page open, take the rim off and wait 10 seconds |  |
-| L-02 | ordinary | Attach the second rim, wait 20 seconds, run the LED tests again | Which LEDs does the second rim have, and did they light up? |
+| L-01 | ordinary | With the steering wheel page open, take the rim off [wait 10 s] |  |
+| L-02 | ordinary | Attach the second rim [wait 20 s] Run the LED tests again | Which LEDs does the second rim have, and did they light up? |
 
 ### M. Detach and service stop
 
 | step | kind | what you do | we ask afterwards |
 |---|---|---|---|
 | M-01 | ordinary | Unplug the pedals from the base and plug them back in |  |
-| M-02 | ordinary | With the app on Home, unplug the base, wait 10 seconds, plug it in, start the game | Did the LEDs work in the game after replugging? |
+| M-02 | ordinary | With the app on Home, unplug the base [wait 10 s] Plug it in and start the game | Did the LEDs work in the game after replugging? |
 | M-03 | ordinary | Switch the base to console mode and back |  |
 | M-04 | ordinary | Stop the Fanatec service in Windows Services and start it; then end its process in Task Manager |  |
 
