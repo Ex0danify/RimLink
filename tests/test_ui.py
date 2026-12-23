@@ -68,6 +68,8 @@ def test_every_id_is_in_the_compiled_catalogue(catalogue):
         used.update(re.findall(r'qsTrId\("(\w+)"\)', qml.read_text()))
     translator = core.QTranslator()
     assert translator.load(str(UIS[catalogue] / "i18n" / catalogue))
+    for page in PAGES.pages if catalogue == "fanatec_en.qm" else ():
+        used.add(page.title)
     assert used
     assert [i for i in sorted(used) if not translator.translate("", i)] == []
 
@@ -77,6 +79,76 @@ def test_no_literal_text_in_qml():
     for qml in [path for ui in UIS.values() for path in (ui / "qml").rglob("*.qml")]:
         literals = re.findall(r'\b(?:text|title|label): "([^"]*)"', qml.read_text())
         assert set(literals) <= allowed, qml.name
+
+
+def test_tuning_values_reach_the_page():
+    now = state.initial()
+    entry = {"UserIndex": 2, "SEN": 1080, "SenMin": 90, "SenMax": 2530, "SENTickerFrequency": 90,
+             "IsSENVisible": True, "NDP": 5, "IsNDPVisible": False}
+    state.apply(now, models.TUNING, {"SimplifiedMode": False, "AdvancedTuningSettings": [entry]})
+    state.apply(now, models.TUNING_STATUS, {"Blocked": None, "Locked": "auto", "Error": "busy"})
+    assert now["settings"] == {"SEN": {"value": 1080, "low": 90, "high": 2530, "step": 90}}
+    assert (now["setup"], now["readOnly"]) == (2, False)
+    assert (now["tuningLocked"], now["tuningError"]) == ("auto", "busy")
+    state.apply(now, models.DEVICE_INFO, {"IsConnected": False})
+    assert (now["setup"], now["settings"], now["readOnly"]) == (-1, {}, True)
+
+
+def test_sliders_send_on_release():
+    pytest.importorskip("PySide6.QtQuick")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtTest import QTest
+
+    from rimlink.backends.fanatec import sim
+    from rimlink.backends.fanatec.service.service import Service
+    from rimlink.ui import app as ui
+
+    app = QGuiApplication.instance() or QGuiApplication([])
+    bridge = ui.Bridge(PAGES)
+    engine = ui.load(app, bridge)
+    window = engine.rootObjects()[0]
+    service = Service(lambda topic, body: bridge.apply(topic, json.dumps(body)), lambda *_: None)
+    device = sim.SimTransport(sim.SimBase())
+    service.device_added("sim", device)
+    device.push(device.base.tuning_report())
+    while report := device.read(0):
+        service.report("sim", report)
+    sent = []
+    bridge._publish = lambda _topic, body: sent.append(body)
+    bridge.open(1)
+    QTest.qWait(50)
+
+    def children(item):
+        for child in item.childItems():
+            yield child
+            yield from children(child)
+
+    rows = {row.property("modelData"): row for row in children(window.contentItem())
+            if row.metaObject().indexOfProperty("hasTop") >= 0}
+    assert rows["FFB"].property("shown") == 67 and not rows["DRI"].isVisible()
+
+    def drag(name, to):
+        before = len(sent)
+        slider = next(c for c in rows[name].childItems() if c.metaObject().indexOfProperty("snapMode") >= 0)
+        def at(x):
+            point = slider.mapToScene(QPointF(x, slider.height() / 2))
+            return QPoint(int(point.x()), int(point.y()))
+        start = slider.property("visualPosition") * (slider.width() - 18) + 9
+        QTest.mousePress(window, Qt.LeftButton, Qt.NoModifier, at(start))
+        for share in (0.5, 1):
+            QTest.mouseMove(window, at(start + (to * slider.width() - start) * share))
+        assert len(sent) == before
+        QTest.mouseRelease(window, Qt.LeftButton, Qt.NoModifier, at(to * slider.width()))
+
+    assert sent.pop(0)["Message"] == "wheelbase"
+    drag("FFB", 0)
+    drag("SEN", 1)
+    assert [json.loads(body["Message"]) for body in sent] == [{"UserIndex": 2, "FFB": 0},
+                                                              {"UserIndex": 2, "SEN": 2530}]
+    assert rows["FFB"].property("shown") == 67  # the base has not confirmed it
+    del engine
 
 
 def test_window_loads_without_warnings():
@@ -97,6 +169,8 @@ def test_window_loads_without_warnings():
         bridge.apply(models.DEVICE_INFO, json.dumps(info))
         bridge.apply(models.JOYSTICK, json.dumps({"001": False, "205": True}))
         bridge.apply(models.ANGLE, json.dumps({"a": -90, "ma": 540}))
+        app.processEvents()
+        bridge.open(1)
         app.processEvents()
         assert bridge.state["joystick"] == ["205"]
         del engine

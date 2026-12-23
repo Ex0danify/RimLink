@@ -30,12 +30,17 @@ Window {
                 spacing: 16
 
                 Text { text: "RimLink"; color: "white"; font.pixelSize: 22; font.bold: true }
-                Rectangle {
-                    width: parent.width
-                    height: 40
-                    radius: 10
-                    color: "#262b36"
-                    Text { anchors.centerIn: parent; text: qsTrId("home"); color: "white" }
+                Repeater {
+                    model: bridge.titles
+                    Choice {
+                        required property string modelData
+                        required property int index
+                        width: parent.width
+                        height: 40
+                        label: qsTrId(modelData)
+                        selected: bridge.current === index
+                        onClicked: bridge.open(index)
+                    }
                 }
             }
         }
@@ -66,7 +71,7 @@ Window {
                                                    : qsTrId("modelUnknown")].join("  ·  ")
                     }
                 }
-                Lamp { on: false; label: qsTrId("readOnly") }
+                Lamp { visible: window.now.connected && window.now.readOnly; label: qsTrId("readOnly") }
             }
 
             Text {

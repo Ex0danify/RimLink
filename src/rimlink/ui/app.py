@@ -16,6 +16,7 @@ HERE = Path(__file__).parent
 
 class Bridge(QObject):
     changed = Signal()
+    opened = Signal()
     received = Signal(str, str)  # crosses from the MQTT thread to Qt's
 
     def __init__(self, pages):
@@ -23,15 +24,39 @@ class Bridge(QObject):
         self.pages = pages
         self._state = pages.initial()
         self.bus = None
+        self._current = 0
         self.received.connect(self.apply)
 
     @Property("QVariantMap", notify=changed)
     def state(self):
         return self._state
 
-    @Property(QUrl, constant=True)
+    @Property("QStringList", constant=True)
+    def titles(self):
+        return [page.title for page in self.pages.pages]
+
+    @Property(int, notify=opened)
+    def current(self):
+        return self._current
+
+    @Property(QUrl, notify=opened)
     def page(self):
-        return QUrl.fromLocalFile(str(self.pages.page))
+        return QUrl.fromLocalFile(str(self.pages.pages[self._current].source))
+
+    @Slot(int)
+    def open(self, index):
+        if index != self._current:
+            self._current = index
+            self.opened.emit()
+            self._publish(*self.pages.pages[index].opened)
+
+    @Slot(str, "QVariantMap")
+    def act(self, name, values):
+        self._publish(*self.pages.action(name, values))
+
+    def _publish(self, topic, body):
+        if self.bus:
+            self.bus.publish(topic, body)
 
     @Slot(str, str)
     def apply(self, topic, payload):
@@ -50,10 +75,9 @@ class Bridge(QObject):
 
     @Slot()
     def request(self):
-        """Asks for everything the page shows."""
-        if self.bus:
-            for topic, body in self.pages.requests:
-                self.bus.publish(topic, body)
+        """Asks for everything the pages show."""
+        for topic, body in (*self.pages.requests, self.pages.pages[self._current].opened):
+            self._publish(topic, body)
 
 
 def load(app, bridge):
