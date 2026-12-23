@@ -1,12 +1,14 @@
-"""Service state and behaviour. Everything here runs on one thread and never touches a device."""
+"""Service state and behaviour. Everything here runs on one thread."""
 import json
 import logging
 import time
 
 from .... import __version__
 from ....core import hid
-from ..protocol import rims, sysreport
+from ..protocol import rims, sysreport, torque, tuning
+from ..sdk.backup import Backups, default_folder
 from ..sdk.inputs import HAT_CENTRED, RimInputs
+from ..sdk.tuning import TuningMenu
 from . import models
 
 # wheel bases in PC mode; only these three report a rotation range we can use
@@ -15,7 +17,8 @@ DD_PIDS = {0x0006, 0x0007, 0x0020}
 DD_MAX_ROTATION, LEGACY_ROTATION = 2520, 900
 X, RX, RY, HAT = 0x30, 0x33, 0x34, 0x39
 RIM_PAGES = ("home", "steeringwheel")
-ANGLE_PAGES = ("home", "wheelbase")
+TUNING_PAGE = "wheelbase"
+ANGLE_PAGES = ("home", TUNING_PAGE)
 RANGE_EVERY = 1.0  # seconds between reads of the rotation range
 log = logging.getLogger(__name__)
 
@@ -31,9 +34,15 @@ def steering_angle(x, pid, sensitivity):
     return int(((rotation // 2 * x) / 65535.0 - rotation / 4.0) * 2.0), rotation // 2
 
 
+def whole_number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value):
+        raise ValueError("not a whole number")
+    return int(value)
+
+
 class Base:
-    def __init__(self, key, device):
-        self.key, self.device = key, device
+    def __init__(self, key, device, tuning_menu):
+        self.key, self.device, self.tuning = key, device, tuning_menu
         self._range, self._range_due = None, 0.0
         self.fields = hid.input_fields(device.descriptor)
         self.numbered = any(self.fields)
@@ -41,8 +50,11 @@ class Base:
         self.module = 0
         self.rim = RimInputs(rims.NO_RIM)
         self.x = None
+        self.metal_release = True
 
     def sensitivity(self):
+        if self.tuning.menu and self.tuning.report:
+            return tuning.decode("SEN", self.tuning.report, self.tuning.menu)
         if time.monotonic() >= self._range_due:
             self._range_due = time.monotonic() + RANGE_EVERY
             # a virtual hidraw node has no driver that could tell us
@@ -72,11 +84,30 @@ class Base:
         stick = (axes[RX] & 0xFF, axes[RY] & 0xFF) if RX in axes and RY in axes else None
         self.rim.feed(pressed, hat if 0 <= hat < HAT_CENTRED else HAT_CENTRED, stick)
         self.x = axes.get(X, self.x)
+        if len(report) == 34 and report[30] != 0xFF:
+            self.metal_release = not report[29] & 0x40
+
+    def max_torque(self):
+        """Returns Nm and whether we had to calculate it."""
+        menu, report, system = self.tuning.menu, self.tuning.report, self.system
+        if not (menu and report and system):
+            return 0.0, False
+        share = min(1.0, tuning.decode("FFB", report, menu) * tuning.decode("FOR", report, menu) / 10000)
+        value = torque.reported(system, share)
+        if value is not None:
+            return value, False
+        scaling = tuning.decode("FFS", report, menu)
+        value = torque.calculated(system, share, scaling, self.rim.rim.id, self.metal_release)
+        return round(value or 0.0, 2), value is not None
 
 
 class Service:
-    def __init__(self, publish):
+    def __init__(self, publish, send=None, folder=None):
+        """`send(key, report)` must not block. Without it the service is read-only."""
         self._publish = publish
+        self._send_report = send
+        self._folder = folder or default_folder()
+        self._backups = {}  # kept when the base is replugged
         self.page = "home"
         self.base = None
         self.denied = False
@@ -86,7 +117,13 @@ class Service:
         """Returns True if this device became the wheel base."""
         if self.base or device.info.pid not in BASE_PIDS:
             return False
-        self.base = Base(key, device)
+        writable = device.writable and self._send_report is not None
+        menu = TuningMenu(lambda report: self._send_report(key, report), writable)
+        self.base = Base(key, device, menu)
+        if writable:
+            for command in tuning.DESCRIBE:
+                self._send_report(key, command)
+            menu.read()
         self.publish_all()
         return True
 
@@ -101,19 +138,41 @@ class Service:
         system = sysreport.parse(data)
         if system:
             if self.base.apply_system(system):
+                self._identify(system)
                 self._publish_device()
                 self._publish_rim()
+                self._publish_tuning()
+        elif tuning.is_report(data):
+            self.base.tuning.feed(data)
+            self._publish_tuning()
         else:
             self.base.apply_input(data)
             self._publish_live()
 
+    def _identify(self, system):
+        info, base_type = self.base.device.info, system.base_type
+        menu = tuning.menu_for(info.pid, system)
+        name = ("virtual-" if info.virtual else "") + system.base_type_name.lower()
+        key = (name, system.base_fw)
+        if key not in self._backups:
+            self._backups[key] = Backups(self._folder, *key)
+        self.base.tuning.identify(menu, base_type, self._backups[key])
+
+    def write_failed(self, key):
+        if self.base and self.base.key == key:
+            self.base.tuning.send_failed()
+            self._publish_tuning()
+
     def tick(self):
         if self.base:
+            if self.base.tuning.is_busy:
+                self.base.tuning.tick()
+                self._publish_tuning()
             self.base.rim.expire()
             self._publish_live()
 
     def message(self, payload):
-        """An action from the UI. Anything that would change the device is ignored."""
+        """An action from the UI."""
         try:
             body = json.loads(payload)
             action, message = body["Action"], body.get("Message")
@@ -121,6 +180,7 @@ class Service:
             log.warning("unreadable message")
             return
         if action == "LoadDeviceList":
+            self._read_tuning()
             self.publish_all()
         elif action == "SetPageContext" and isinstance(message, str):
             self.page = message
@@ -128,8 +188,46 @@ class Service:
                 self._publish_rim(force=True)
             if message in ANGLE_PAGES:
                 self._publish_angle(force=True)
+            if message == TUNING_PAGE:
+                self._read_tuning()
+                self._publish_tuning(force=True)
+        elif action == "TuningMenuRefresh":
+            self._publish_tuning(force=True)
+        elif action in ("TuningSettings", "TuningIndexChanged", "TuningRestore", "TuningAllow"):
+            try:
+                self._tuning_action(action, message)
+            except (ValueError, TypeError, OverflowError):
+                log.warning("unusable values for %s", action)
+            self._publish_tuning()
         else:
-            log.info("ignored action %s (read-only)", action)
+            log.info("ignored action %s", action)
+
+    def _read_tuning(self):
+        if self.base and self.base.tuning.report is None:
+            self.base.tuning.read()
+
+    def _tuning_action(self, action, message):
+        if not self.base:
+            return
+        menu = self.base.tuning
+        if action == "TuningRestore":
+            menu.restore()
+            return
+        if action == "TuningAllow":
+            if menu.blocked == "unconfirmed":
+                menu.allow()
+            return
+        body = json.loads(message) if isinstance(message, str) else message
+        if not isinstance(body, dict):
+            raise ValueError("not an object")
+        numbers = {key: whole_number(body[key]) for key in body
+                   if key in (*tuning.SETTINGS, "UserIndex", "UserSetupIndex", "SimplifiedMode")}
+        if action == "TuningSettings":
+            setup = numbers.pop("UserIndex", None)
+            menu.change(numbers, setup)
+        else:
+            standard = numbers.get("SimplifiedMode")
+            menu.select(numbers.get("UserSetupIndex"), None if standard is None else bool(standard))
 
     def set_denied(self, denied):
         """A device is there but we may not read it."""
@@ -141,6 +239,7 @@ class Service:
         self._publish_device(force=True)
         self._publish_angle(force=True)
         self._publish_rim(force=True)
+        self._publish_tuning(force=True)
 
     def _send(self, topic, body, force=False):
         if force or self._sent.get(topic) != body:
@@ -152,6 +251,22 @@ class Service:
         info = models.device_info(__version__, system, connected=self.base is not None)
         self._send(models.DEVICE_INFO, info, force)
         self._send(models.DRIVER_VERSION, models.driver_version(info), force)
+
+    def _publish_tuning(self, force=False):
+        base = self.base
+        if not base:
+            self._send(models.TUNING, models.tuning_model(), force)
+            return
+        menu, system = base.tuning, base.system
+        value, is_calculated = base.max_torque()
+        locked = menu.locked
+        self._send(models.TUNING, models.tuning_model(menu.menu, menu.report, menu.base_type, locked is None,
+                                                      base.rim.rim is not rims.NO_RIM), force)
+        self._send(models.TORQUE, {"CurrentMaxTorque": value,
+                                   "IsHighTorqueMode": bool(system and torque.is_high(system))}, force)
+        self._send(models.TUNING_STATUS, {
+            "Blocked": menu.blocked, "Locked": locked, "Error": menu.error,
+            "HasBackup": menu.backup is not None, "TorqueCalculated": is_calculated}, force)
 
     def _publish_live(self):
         if self.page in ANGLE_PAGES:

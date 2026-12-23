@@ -166,7 +166,7 @@ def test_unplug_reports_disconnected():
 
 
 def test_a_denied_device_is_reported_once(monkeypatch, caplog):
-    def denied(_info):
+    def denied(_info, **_options):
         raise PermissionError(13, "denied")
 
     monkeypatch.setattr(hidraw, "find", lambda: [hidraw.DeviceInfo("/dev/hidraw9", 0x0020)])

@@ -1,18 +1,30 @@
 """The Fanatec pages. They only talk to the service, over MQTT."""
+import json
 from pathlib import Path
 
-from ....ui import Pages
+from ....ui import Page, Pages
 from ..service import models
 from . import state
 
 HERE = Path(__file__).parent
+
+
+def page(title, source, context):
+    opened = {"Action": "SetPageContext", "Message": context}
+    return Page(title, HERE / "qml" / source, (models.IN_TOPIC, opened))
+
+
+def action(name, values):
+    return models.IN_TOPIC, {"Action": name, "Message": json.dumps(values)}
+
+
 PAGES = Pages(
-    page=HERE / "qml" / "WheelPage.qml",
+    pages=(page("home", "WheelPage.qml", "home"), page("tuning", "TuningPage.qml", "wheelbase")),
     catalogue=HERE / "i18n" / "fanatec_en.qm",
     topics=(models.HEALTH, models.ACCESS, models.DEVICE_INFO, models.ANGLE, models.BUTTONS, models.JOYSTICK,
-            models.CHANGE, models.MPS, models.PARTS),
+            models.CHANGE, models.MPS, models.PARTS, models.TUNING, models.TORQUE, models.TUNING_STATUS),
     health=models.HEALTH,
-    requests=((models.IN_TOPIC, {"Action": "LoadDeviceList", "Message": "Refresh"}),
-              (models.IN_TOPIC, {"Action": "SetPageContext", "Message": "home"})),
+    requests=((models.IN_TOPIC, {"Action": "LoadDeviceList", "Message": "Refresh"}),),
     initial=state.initial,
-    apply=state.apply)
+    apply=state.apply,
+    action=action)

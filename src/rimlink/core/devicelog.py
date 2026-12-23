@@ -1,7 +1,7 @@
-"""Records what a running app reads from devices, in the capture bundle format.
+"""Records what a running app reads from devices and sends to them, in the capture bundle format.
 
 Rows go to a .jsonl file as they arrive, so they survive a crash, and close() makes the bundle.
-It only sees input reports, not what the driver or other programs send."""
+It does not see what the driver or other programs send."""
 import json
 import platform
 import time
@@ -35,9 +35,14 @@ class DeviceLog:
             self._repeats += 1
             return
         self._last[key] = data
-        row = {"t": time.time() if t is None else t, "pid": "0x%04x" % info.pid, "dev": [0, number],
-               "ep": None, "dir": "in", "how": "hidraw", "data": data.hex()}
-        self._write(row)
+        self._report(number, info, data, "in", t)
+
+    def sent(self, number, info, data, t=None):
+        self._report(number, info, data, "out", t)
+
+    def _report(self, number, info, data, direction, t):
+        self._write({"t": time.time() if t is None else t, "pid": "0x%04x" % info.pid, "dev": [0, number],
+                     "ep": None, "dir": direction, "how": "hidraw", "data": data.hex()})
 
     def close(self):
         """Returns the path of the bundle."""

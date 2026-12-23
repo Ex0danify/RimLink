@@ -6,7 +6,7 @@ import queue
 import time
 
 from ..device.hidraw import DeviceInfo
-from ..protocol import rims
+from ..protocol import denylist, rims, tuning
 from ..protocol.devices import BaseType
 
 AXES = (0x30, 0x32, 0x35, 0x31)  # X (steering), then throttle, brake and clutch, 16 bit
@@ -15,6 +15,15 @@ HAT_CENTRED = 8
 DIAL_BUTTONS = (23, 24)  # HID numbers, left and right
 ROTARY_BUTTONS = (37, 38, 49, 50, 65, 66)  # left and right for rotaries 1 to 3
 DEMO_STEP = 0.05  # seconds
+TUNING = {
+    1: "7e3c0a650100000a0a0a320032326403010b00640101030303",
+    2: "ed640a650100000a0a0a320032326403010b00640101030303",
+    3: "ed430a650100000a0a0a0b0032326403010500640101030303",
+    4: "7e480a650100000a0a0a0e0532326403010200480101030303",
+    5: "7e3c0a650100000a0a0a320032326403010b00640101030303",
+    6: "ed500a650100000a0a0a0a0032326403010000640101030303",
+}
+FFB, FOR = 1, 7  # positions in TUNING
 
 DESCRIPTOR = bytes.fromhex(
     "05010904a101"  # joystick
@@ -44,6 +53,28 @@ class SimBase:
         self.axes = {0x30: 0x8000, 0x31: 0xFFFF, 0x32: 0xFFFF, 0x35: 0xFFFF}  # no pedals
         self.small_axes = {0x33: 0xFF, 0x34: 0}  # the joystick at rest
         self.hat = HAT_CENTRED
+        self.slots = {n: bytes.fromhex(text).ljust(tuning.LENGTH - 3, b"\0") for n, text in TUNING.items()}
+        self.slot, self.standard = 3, False
+
+    def tuning_report(self):
+        return bytes((0xFF, 0x03, self.slot | self.standard << 7)) + self.slots[self.slot]
+
+    def write(self, data):
+        """Returns the answers of the base."""
+        system, before = self.system_report(), self.tuning_report()
+        if data == tuning.REQUEST:
+            return [before]
+        if data[:3] == b"\xff\x08\x02":
+            return [system]
+        if data == tuning.TOGGLE_MODE:
+            self.standard = not self.standard
+            self.slot = tuning.AUTO_SLOT
+        elif data[:3] == b"\xff\x03\x01" and data[3] in self.slots:
+            self.slot = data[3]
+        elif data[:3] == b"\xff\x03\x00" and data[3] == self.slot:
+            self.slots[self.slot] = bytes(data[4:]).ljust(tuning.LENGTH - 3, b"\0")
+        reports = [(self.tuning_report(), before), (self.system_report(), system)]
+        return [now for now, then in reports if now != then]
 
     def system_report(self):
         r = bytearray(64)
@@ -52,6 +83,9 @@ class SimBase:
         for at, version in ((5, self.base_fw), (12, self.motor_fw), (19, self.wqr_fw), (26, self.rim_fw)):
             r[at:at + 4] = bytes(version)
         r[24] = self.rim_id
+        r[49], r[55] = 2, 15  # FullForce, high torque
+        values = self.slots[self.slot]
+        r[57:59] = divmod(15 * values[FFB] * values[FOR] // 10, 100)  # Nm and hundredths
         return bytes(r)
 
     def joystick_report(self):
@@ -87,6 +121,7 @@ class SimTransport:
     """Same interface as device.hidraw.Hidraw, without the kernel (tests, `--sim`)."""
 
     descriptor = DESCRIPTOR
+    writable = True
 
     def __init__(self, base, demo=False):
         self.base = base
@@ -98,6 +133,11 @@ class SimTransport:
 
     def push(self, report):
         self._reports.put(report)
+
+    def write(self, report):
+        denylist.check(report)
+        for answer in self.base.write(report):
+            self.push(answer)
 
     def update(self):
         """Call after changing the state of the base."""

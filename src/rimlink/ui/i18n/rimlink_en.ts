@@ -3,7 +3,6 @@
 <TS version="2.1" language="en">
 <context>
     <name></name>
-    <message id="home"><source></source><translation>Home</translation></message>
     <message id="noDevice"><source></source><translation>No device found</translation></message>
     <message id="noPermission"><source></source><translation>No permission to read the device</translation></message>
     <message id="noSteering"><source></source><translation>No steering wheel detected</translation></message>

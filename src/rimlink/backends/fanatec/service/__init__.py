@@ -1,1 +1,1 @@
-"""The read-only counterpart of FanatecService, speaking the original topics."""
+"""The counterpart of FanatecService, speaking the original topics."""

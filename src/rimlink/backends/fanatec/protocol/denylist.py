@@ -10,11 +10,11 @@ def dangerous(report):
 
 
 def never_send(report):
-    """dangerous() plus reports that only make sense on Windows."""
+    """dangerous() plus Windows-only reports and saving or resetting the tuning menu."""
     b = bytes(report)
     head = b[1:8]
     return (dangerous(b) or (len(head) == 7 and head in (b"\xff" * 7, b"\x00" * 7))
-            or b[1:6] in (b"\xf1" * 5, b"\xf2" * 5))
+            or b[1:6] in (b"\xf1" * 5, b"\xf2" * 5) or b[:3] in (b"\xff\x03\x03", b"\xff\x03\x04"))
 
 
 def check(report):
