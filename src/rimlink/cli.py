@@ -68,10 +68,13 @@ def check(args):
     return 0
 
 
+REPORTS_PER_TURN = 100
+
+
 def drain(number, dev, decoder, log):
     """Handles what has arrived and returns False once the device is gone."""
     timeout = 0.05
-    while True:
+    for _ in range(REPORTS_PER_TURN):  # a busy device must not starve the others
         try:
             report = dev.read(timeout)
         except OSError:
@@ -83,6 +86,7 @@ def drain(number, dev, decoder, log):
         for name, value in decoder.feed(report).items():
             print("%d: %s = %s" % (number, name, value))
         timeout = 0
+    return True
 
 
 def monitor(args):

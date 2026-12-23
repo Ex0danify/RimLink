@@ -8,7 +8,7 @@ from rimlink.backends.fanatec import sim
 from rimlink.backends.fanatec.device import hidraw
 from rimlink.backends.fanatec.device.monitor import Decoder
 from rimlink.backends.fanatec.sim import uhid
-from rimlink.cli import main
+from rimlink.cli import drain, main
 from rimlink.core import hid
 from rimlink.core.bundle import Bundle
 from rimlink.core.devicelog import DeviceLog
@@ -111,3 +111,12 @@ def test_device_log_bundle_holds_reports_only(tmp_path):
     bundle = Bundle.load(log.close())
     assert [row["data"] for row in bundle.hid] == ["0100", "0101"]
     assert bundle.manifest["skipped_repeats"] == 1
+
+
+def test_a_busy_device_does_not_keep_the_monitor():
+    class Busy(sim.SimTransport):
+        def read(self, timeout=0.1):
+            return self.base.joystick_report()
+
+    dev = Busy(sim.SimBase())
+    assert drain(0, dev, Decoder(dev.descriptor), None) is True
