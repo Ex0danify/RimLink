@@ -1,5 +1,5 @@
 @echo off
-rem RimLink capture for Windows testers. Needs Python 3.10+ (python.org).
+rem RimLink capture for Windows testers. Needs Python 3.12+ (python.org), best 3.14.
 rem The first start downloads the libraries it needs into .venv next to this file.
 rem For USB bytes: install USBPcap, reboot, then right-click this file, "Run as administrator".
 cd /d "%~dp0"
@@ -12,6 +12,7 @@ rem install only when a library is missing, so later starts work offline
 pause
 exit /b
 :failed
-echo Setup failed. The first start needs Python 3.10 or newer and an internet connection.
+echo Setup failed. The first start needs Python 3.12 or newer and an internet connection.
+echo If you installed a newer Python just now, delete the .venv folder and start again.
 pause
 exit /b 1

@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Fanatec app port for Linux (with a Windows capture tool)"
 readme = "README.md"
 license = { text = "GPL-3.0-or-later" }
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 dependencies = ["dpkt>=1.9.8,<2", "paho-mqtt>=2,<3", "PyYAML>=6,<7"]
 
 [project.optional-dependencies]
