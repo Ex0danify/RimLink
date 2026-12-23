@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "docs/capture.md"
-OUT = ROOT / "rimlink/backends/fanatec/capture/sessions.json"
+OUT = ROOT / "src/rimlink/backends/fanatec/capture/sessions.json"
 TIERS = {"ordinary": "P", "stored": "C", "motor": "M", "optional": "S"}
 
 
