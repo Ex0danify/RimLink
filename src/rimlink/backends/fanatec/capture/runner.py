@@ -270,6 +270,7 @@ def capture(args, ask=input, say=print):
     except Stop:
         return 1
 
+    say("\nConnecting to the app and starting the recording, one moment ...")
     host_name, _, port = args.broker.partition(":")
     sub = Subscriber(lambda t, topic, raw: runner.messages.append((t, topic, raw)),
                      host=host_name, port=int(port or 1883), password=args.password)
