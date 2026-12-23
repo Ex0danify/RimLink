@@ -1,6 +1,7 @@
 """Command line entry point."""
 import argparse
 import json
+import os
 import sys
 
 
@@ -23,6 +24,13 @@ def parser():
     mon.add_argument("--record", metavar="DIR", help="also write a device log bundle to this folder")
     mon.add_argument("--seconds", type=float, help="stop after this time (default: Ctrl+C)")
     sub.add_parser("virtual", help="Linux, root: create a virtual base as a hidraw device")
+    run = sub.add_parser("run", help="Linux: start the service and the window (read-only)")
+    run.add_argument("--sim", action="store_true", help="use the built-in virtual base")
+    run.add_argument("--record", metavar="DIR", help="write a device log bundle to this folder")
+    run.add_argument("--port", type=int, default=1883, help="port of the private broker")
+    run.add_argument("--no-ui", action="store_true", help="service only, stop with Ctrl+C")
+    window = sub.add_parser("ui", help="Linux: open only the window")
+    window.add_argument("--port", type=int, default=1883)
     bun = sub.add_parser("bundle", help="inspect or check a capture bundle")
     bsub = bun.add_subparsers(dest="action", required=True)
     bsub.add_parser("show", help="what is in it").add_argument("file")
@@ -68,10 +76,13 @@ def check(args):
     return 0
 
 
+REPORTS_PER_TURN = 100
+
+
 def drain(number, dev, decoder, log):
     """Handles what has arrived and returns False once the device is gone."""
     timeout = 0.05
-    while True:
+    for _ in range(REPORTS_PER_TURN):  # a busy device must not starve the others
         try:
             report = dev.read(timeout)
         except OSError:
@@ -83,6 +94,7 @@ def drain(number, dev, decoder, log):
         for name, value in decoder.feed(report).items():
             print("%d: %s = %s" % (number, name, value))
         timeout = 0
+    return True
 
 
 def monitor(args):
@@ -132,12 +144,56 @@ def monitor(args):
     return 0
 
 
+def run_app(args):
+    import time
+
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        print("run RimLink as your own user, not with sudo", file=sys.stderr)
+        return 1
+
+    from rimlink.backends.fanatec.service.runner import Runner
+    from rimlink.core.broker import Broker, BrokerError
+
+    ui = None
+    if not args.no_ui:
+        try:
+            from rimlink.backends.fanatec.ui import app as ui
+        except ImportError:
+            print("the window needs PySide6: pip install 'rimlink[ui]'", file=sys.stderr)
+            return 1
+    broker = Broker(args.port)
+    try:
+        broker.start()
+    except BrokerError as error:
+        print(error, file=sys.stderr)
+        return 1
+    runner = Runner(args.port, simulate=args.sim, record=args.record)
+    status = 0
+    try:
+        runner.start()
+        if ui:
+            status = ui.run(args.port)
+        while not ui:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass  # the normal way to stop without a window
+    finally:
+        recording = runner.stop()
+        broker.stop()
+        if recording:
+            print(recording)
+    return status
+
+
 def virtual():
     from rimlink.backends.fanatec import sim
     from rimlink.backends.fanatec.sim import uhid
 
+    owner = os.environ.get("SUDO_UID")
     try:
-        uhid.run(sim.SimBase(), lambda data: print("written to the device: " + data.hex(" "), flush=True))
+        uhid.run(sim.SimBase(), lambda data: print("written to the device: " + data.hex(" "), flush=True),
+                 owner=int(owner) if owner else None,
+                 on_handed_over=lambda node: print("%s is readable for your user" % node, flush=True))
     except PermissionError:
         print("/dev/uhid needs root", file=sys.stderr)
         return 1
@@ -164,6 +220,12 @@ def main(argv=None):
         return monitor(args)
     if args.command == "virtual":
         return virtual()
+    if args.command == "run":
+        return run_app(args)
+    if args.command == "ui":
+        from rimlink.backends.fanatec.ui import app as ui
+
+        return ui.run(args.port)
     if args.action == "show":
         from rimlink.core.bundle import Bundle
 

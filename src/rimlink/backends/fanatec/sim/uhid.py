@@ -6,18 +6,20 @@ import os
 import select
 import struct
 import time
+from pathlib import Path
 
-from ..device.hidraw import BUS_VIRTUAL
+from ..device.hidraw import BUS_VIRTUAL, SYSFS
 from ..protocol.devices import VID
 from . import DESCRIPTOR
 
 DESTROY, OUTPUT, GET_REPORT, GET_REPORT_REPLY, CREATE2, INPUT2 = 1, 6, 9, 10, 11, 12
 SET_REPORT, SET_REPORT_REPLY = 13, 14
 EVENT_SIZE = 4 + 4372  # type + the largest member (create2)
+NAME = "RimLink virtual base"
 
 
 def create_event(pid):
-    return struct.pack("<I128s64s64sHHIIII4096s", CREATE2, b"RimLink virtual base", b"", b"", len(DESCRIPTOR),
+    return struct.pack("<I128s64s64sHHIIII4096s", CREATE2, NAME.encode(), b"", b"", len(DESCRIPTOR),
                        BUS_VIRTUAL, VID, pid, 0, 0, DESCRIPTOR)
 
 
@@ -47,8 +49,23 @@ def reply_for(event):
     return None
 
 
-def run(base, on_write, pid=0x0020, rate=20, demo=True):
-    """Create the device and feed it until interrupted."""
+def nodes(sysfs=SYSFS):
+    """Returns the hidraw nodes that belong to virtual bases."""
+    found = []
+    for node in sorted(Path(sysfs).glob("hidraw*")):
+        try:
+            text = (node / "device" / "uevent").read_text()
+        except OSError:
+            continue
+        if "HID_NAME=%s\n" % NAME in text:
+            found.append("/dev/" + node.name)
+    return found
+
+
+def run(base, on_write, owner=None, on_handed_over=None, pid=0x0020, rate=20, demo=True):
+    """Create the device and feed it until interrupted.
+
+    The node is given to the user `owner`, so programs don't need root to read it."""
     fd = os.open("/dev/uhid", os.O_RDWR)
     try:
         os.write(fd, create_event(pid))
@@ -63,6 +80,10 @@ def run(base, on_write, pid=0x0020, rate=20, demo=True):
                 if data is not None:
                     on_write(data)
                 continue
+            if owner is not None and step == rate:  # by now udev is done with the new node
+                for node in nodes():
+                    os.chown(node, owner, -1)
+                    on_handed_over(node)
             if demo:
                 base.demo(step)
             if step % rate == 0:  # once a second, so a program started later sees it too

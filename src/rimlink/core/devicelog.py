@@ -20,6 +20,10 @@ class DeviceLog:
         self._devices = {}
         self._repeats = 0
 
+    def message(self, topic, payload, t=None):
+        """An MQTT message the app sent or received."""
+        self._write({"t": time.time() if t is None else t, "topic": topic, "payload": payload})
+
     def device(self, number, info, descriptor):
         entry = {"pid": "0x%04x" % info.pid, "virtual": info.virtual, "report_descriptor": descriptor.hex()}
         self._devices[str(number)] = entry
@@ -40,14 +44,15 @@ class DeviceLog:
         self._file.close()
         manifest = {"tool": "rimlink device log", "kernel": platform.release(), "devices": self._devices,
                     "skipped_repeats": self._repeats, "warnings": []}
-        return Bundle(manifest, hid=self._recorded()).save(self.path.with_suffix(".zip"))
+        return Bundle(manifest, hid=self._recorded("dir"), mqtt=self._recorded("topic")).save(
+            self.path.with_suffix(".zip"))
 
-    def _recorded(self):
-        """Read the report rows back one at a time."""
+    def _recorded(self, key):
+        """Reads back the rows that have this key, one at a time."""
         with open(self.path, encoding="utf-8") as f:
             for line in f:
                 row = json.loads(line)
-                if "dir" in row:
+                if key in row:
                     yield row
 
     def _write(self, row):
