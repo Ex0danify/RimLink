@@ -5,13 +5,15 @@ import queue
 import time
 
 from ..device.hidraw import DeviceInfo
+from ..protocol import rims
 from ..protocol.devices import BaseType
 
 BUTTONS = 128
 AXES = (0x30, 0x31, 0x32, 0x35)  # X (steering), Y, Z, Rz (pedals), 16 bit
 SMALL_AXES = (0x33, 0x34, 0x36)  # Rx, Ry (joystick) and slider, 8 bit
 HAT_CENTRED = 8
-ENCODER_BUTTONS = (37, 38, 49, 50, 65, 66)  # HID numbers, left and right for each of the three
+DIAL_BUTTONS = (23, 24)  # HID numbers, left and right
+ROTARY_BUTTONS = (37, 38, 49, 50, 65, 66)  # left and right for rotaries 1 to 3
 DEMO_STEP = 0.05  # seconds
 
 DESCRIPTOR = bytes.fromhex(
@@ -56,10 +58,14 @@ class SimBase:
 
     def demo(self, step):
         """Some movement to watch: steering sweeps, buttons, joystick and hat take turns."""
-        self.axes[0x30] = (0x8000 + abs(step % 200 - 100) * 600 - 30000) & 0xFFFF
+        self.axes[0x30] = abs(step % 200 - 100) * 0xFFFF // 100  # from lock to lock
         self.pressed = {step // 10 % 16 + 1} if step % 10 < 5 else set()
-        if step % 20 >= 14:  # the encoders click in between
-            self.pressed.add(ENCODER_BUTTONS[step // 20 % len(ENCODER_BUTTONS)])
+        caps = rims.lookup(self.rim_id).caps
+        clicks = DIAL_BUTTONS if "RotaryEncoder" in caps else ()
+        if "MultiPositionSwitch" in caps:
+            clicks += ROTARY_BUTTONS
+        if clicks and step % 20 >= 14:  # the rotaries click in between
+            self.pressed.add(clicks[step // 20 % len(clicks)])
         self.hat = step // 20 % 4 * 2 if step % 20 < 10 else HAT_CENTRED
         turn = step // 5 % 8
         circle = (0, 40, 60, 40, 0, 216, 196, 216)

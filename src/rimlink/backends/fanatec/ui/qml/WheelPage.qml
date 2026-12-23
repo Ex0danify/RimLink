@@ -86,19 +86,30 @@ GridLayout {
                 Lamp { on: page.now.sdv; label: qsTrId("shiftDown") }
                 Lamp { on: page.now.suv; label: qsTrId("shiftUp") }
             }
+            Row {
+                visible: page.now.hasDial
+                spacing: 8
+                Lamp { on: page.now.elv; label: "◀" }
+                Lamp { on: page.now.erv; label: "▶" }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: "#8b93a7"
+                    text: qsTrId("rotaryDial")
+                }
+            }
             Repeater {
-                model: 3
+                model: page.now.rotaries
                 Row {
                     id: rotary
-                    required property int index
-                    readonly property string key: "r" + (index + 1)
+                    required property int modelData
+                    readonly property string key: "r" + modelData
                     spacing: 8
                     Lamp { on: page.now[rotary.key + "lv"]; label: "◀" }
                     Lamp { on: page.now[rotary.key + "rv"]; label: "▶" }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         color: "#8b93a7"
-                        text: qsTrId("encoderNumber").arg(rotary.index + 1)
+                        text: qsTrId("encoderNumber").arg(rotary.modelData)
                     }
                 }
             }

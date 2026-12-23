@@ -170,6 +170,8 @@ class Service:
             return
         rim = self.base.rim
         mps = dict.fromkeys("r1m r1 r2m r2 r3m r3".split(), 0)
+        self._send(models.PARTS, {"Rim": rim.rim.id, "Dial": "RotaryEncoder" in rim.rim.caps,
+                                  "Switches": "MultiPositionSwitch" in rim.rim.caps}, force)
         self._send(models.BUTTONS, {"Buttons": [{"buttonIndex": i} for i in rim.lit]}, force)
         self._send(models.INPUTS, dict.fromkeys(models.PADDLES, 0.0), force)
         self._send(models.MPS, {**rim.encoders(), **mps}, force)

@@ -24,14 +24,32 @@ def test_state_follows_the_messages():
     assert now == state.initial()
 
 
-def test_the_demo_moves_every_encoder():
+def test_the_demo_turns_what_the_rim_has_and_reaches_full_lock():
     from rimlink.backends.fanatec import sim
 
-    base, seen = sim.SimBase(), set()
-    for step in range(200):
-        base.demo(step)
-        seen |= base.pressed
-    assert set(sim.ENCODER_BUTTONS) <= seen
+    def play(rim_id):
+        base, seen, steering = sim.SimBase(rim_id=rim_id), set(), []
+        for step in range(400):
+            base.demo(step)
+            seen |= base.pressed
+            steering.append(base.axes[0x30])
+        return seen, min(steering), max(steering)
+
+    seen, low, high = play(0x14)  # ClubSport RS, one rotary dial
+    assert set(sim.DIAL_BUTTONS) <= seen
+    assert not set(sim.ROTARY_BUTTONS) & seen
+    assert (low, high) == (0, 0xFFFF)
+    assert set(sim.ROTARY_BUTTONS) <= play(0x1C)[0]  # Formula V3 has switches
+
+
+def test_only_rotaries_the_rim_has_are_shown():
+    now = state.initial()
+    state.apply(now, models.PARTS, {"Rim": 17, "Dial": True, "Switches": False})
+    assert (now["hasDial"], now["rotaries"]) == (True, [])
+    state.apply(now, models.MPS, {"r2lv": True, "r3lv": False})
+    assert now["rotaries"] == [2]
+    state.apply(now, models.PARTS, {"Rim": 24, "Dial": True, "Switches": True})
+    assert now["rotaries"] == [1, 2, 3]
 
 
 def test_every_id_is_in_the_compiled_catalogue():
