@@ -24,7 +24,7 @@ def parser():
     mon.add_argument("--record", metavar="DIR", help="also write a device log bundle to this folder")
     mon.add_argument("--seconds", type=float, help="stop after this time (default: Ctrl+C)")
     sub.add_parser("virtual", help="Linux, root: create a virtual base as a hidraw device")
-    run = sub.add_parser("run", help="Linux: start the service and the window (read-only)")
+    run = sub.add_parser("run", help="Linux: start the service and the window")
     run.add_argument("--sim", action="store_true", help="use the built-in virtual base")
     run.add_argument("--record", metavar="DIR", help="write a device log bundle to this folder")
     run.add_argument("--port", type=int, default=1883, help="port of the private broker")

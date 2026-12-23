@@ -25,9 +25,9 @@ Wine.
 
 ## Status
 
-**Under development.** There is an early, read-only preview that shows what your wheel does.
-It sends nothing to the device and has not been tried on real hardware yet. Features will be
-enabled one by one once they have been tested.
+**Under development.** There is an early preview that shows what your wheel does and lets you
+change the tuning menu of the wheel base. It has not been tried on real hardware yet. Before the
+first change to a setup, RimLink saves its values so you can restore them.
 
 To try it you need Python 3.12 or newer and Mosquitto from your distribution.
 
