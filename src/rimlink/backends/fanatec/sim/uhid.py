@@ -79,6 +79,8 @@ def run(base, on_write, owner=None, on_handed_over=None, pid=0x0020, rate=20, de
                 data = written(event)
                 if data is not None:
                     on_write(data)
+                    for answer in base.write(data):
+                        os.write(fd, input_event(answer))
                 continue
             if owner is not None and step == rate:  # by now udev is done with the new node
                 for node in nodes():
