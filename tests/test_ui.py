@@ -5,10 +5,12 @@ from pathlib import Path
 
 import pytest
 
+import rimlink
 from rimlink.backends.fanatec.service import models
-from rimlink.backends.fanatec.ui import state
+from rimlink.backends.fanatec.ui import PAGES, state
 
-UI = Path(state.__file__).parent
+PACKAGE = Path(rimlink.__file__).parent
+UIS = {"rimlink_en.qm": PACKAGE / "ui", "fanatec_en.qm": Path(state.__file__).parent}
 
 
 def test_state_follows_the_messages():
@@ -52,20 +54,27 @@ def test_only_rotaries_the_rim_has_are_shown():
     assert now["rotaries"] == [1, 2, 3]
 
 
-def test_every_id_is_in_the_compiled_catalogue():
+@pytest.mark.parametrize("part", ["core", "ui"])
+def test_shared_code_does_not_import_a_backend(part):
+    for source in (PACKAGE / part).rglob("*.py"):
+        assert not re.search(r"^\s*(from|import) .*backends", source.read_text(), re.M), source
+
+
+@pytest.mark.parametrize("catalogue", UIS)
+def test_every_id_is_in_the_compiled_catalogue(catalogue):
     core = pytest.importorskip("PySide6.QtCore")
     used = set()
-    for qml in (UI / "qml").glob("*.qml"):
+    for qml in (UIS[catalogue] / "qml").rglob("*.qml"):
         used.update(re.findall(r'qsTrId\("(\w+)"\)', qml.read_text()))
     translator = core.QTranslator()
-    assert translator.load(str(UI / "i18n" / "rimlink_en.qm"))
+    assert translator.load(str(UIS[catalogue] / "i18n" / catalogue))
     assert used
     assert [i for i in sorted(used) if not translator.translate("", i)] == []
 
 
 def test_no_literal_text_in_qml():
     allowed = {"RimLink", "◀", "▶", "–"}
-    for qml in (UI / "qml").glob("*.qml"):
+    for qml in [path for ui in UIS.values() for path in (ui / "qml").rglob("*.qml")]:
         literals = re.findall(r'\b(?:text|title|label): "([^"]*)"', qml.read_text())
         assert set(literals) <= allowed, qml.name
 
@@ -76,13 +85,13 @@ def test_window_loads_without_warnings():
     from PySide6.QtCore import qInstallMessageHandler
     from PySide6.QtGui import QGuiApplication
 
-    from rimlink.backends.fanatec.ui import app as ui
+    from rimlink.ui import app as ui
 
     messages = []
     previous = qInstallMessageHandler(lambda _kind, _context, text: messages.append(text))
     try:
         app = QGuiApplication.instance() or QGuiApplication([])
-        bridge = ui.Bridge()
+        bridge = ui.Bridge(PAGES)
         engine = ui.load(app, bridge)
         info = {"IsConnected": True, "Name": "DD+ Wheel Base", "WheelBaseFirmwareVersion": "2.12.3.2"}
         bridge.apply(models.DEVICE_INFO, json.dumps(info))

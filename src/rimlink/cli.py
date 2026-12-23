@@ -152,12 +152,13 @@ def run_app(args):
         return 1
 
     from rimlink.backends.fanatec.service.runner import Runner
+    from rimlink.backends.fanatec.ui import PAGES
     from rimlink.core.broker import Broker, BrokerError
 
     ui = None
     if not args.no_ui:
         try:
-            from rimlink.backends.fanatec.ui import app as ui
+            from rimlink.ui import app as ui
         except ImportError:
             print("the window needs PySide6: pip install 'rimlink[ui]'", file=sys.stderr)
             return 1
@@ -172,7 +173,7 @@ def run_app(args):
     try:
         runner.start()
         if ui:
-            status = ui.run(args.port)
+            status = ui.run(args.port, PAGES)
         while not ui:
             time.sleep(1)
     except KeyboardInterrupt:
@@ -223,9 +224,10 @@ def main(argv=None):
     if args.command == "run":
         return run_app(args)
     if args.command == "ui":
-        from rimlink.backends.fanatec.ui import app as ui
+        from rimlink.backends.fanatec.ui import PAGES
+        from rimlink.ui import app as ui
 
-        return ui.run(args.port)
+        return ui.run(args.port, PAGES)
     if args.action == "show":
         from rimlink.core.bundle import Bundle
 
