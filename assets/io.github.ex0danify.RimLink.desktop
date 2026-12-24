@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=RimLink
+GenericName=Wheel Settings
+Comment=Set up Fanatec wheel bases and steering wheels
+Exec="@LAUNCHER@" run
+Icon=io.github.ex0danify.RimLink
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=Fanatec;Wheel;Sim;Racing;
+StartupWMClass=io.github.ex0danify.RimLink

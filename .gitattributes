@@ -1,2 +1,4 @@
 # cmd.exe needs CRLF, also in the ZIP download
 *.bat text eol=crlf
+# GitHub writes the commit into this file when somebody downloads the source
+commit.txt export-subst

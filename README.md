@@ -29,11 +29,22 @@ Wine.
 change the tuning menu of the wheel base. It has not been tried on real hardware yet. Before the
 first change to a setup, RimLink saves its values so you can restore them.
 
-To try it you need Python 3.12 or newer and Mosquitto from your distribution.
+To install it, [download RimLink](https://github.com/Ex0danify/RimLink/archive/refs/heads/master.zip),
+unpack it, open a terminal in the folder and run
 
-    pip install '.[ui]'
-    rimlink run          # with a wheel base
+    bash setup.sh
+
+It needs Python 3.12 or newer and offers to install Mosquitto if that is missing. RimLink then shows up
+in your apps menu, and you can delete the download. The system check page tells you if the
+[driver](https://github.com/gotzl/hid-fanatecff) or anything else is missing, and how to fix it.
+
+    rimlink              # with a wheel base
     rimlink run --sim    # with a virtual one
+    rimlink update       # get the latest version
+    rimlink uninstall
+
+Your button names and the backups of your wheel settings are in `~/.config/rimlink`. Updates never touch
+them.
 
 The virtual one can pretend to be other hardware, for example
 
