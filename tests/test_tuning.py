@@ -474,14 +474,13 @@ def test_menus():
     assert tuning.menu_for(0x0E07, system(12)) is None
 
 
-def test_max_torque_as_reported(wheel):
+def test_max_torque_as_in_the_original(wheel):
     wheel.change(FFB=66)
     wheel.settle()
-    assert wheel.latest(models.TORQUE) == {"CurrentMaxTorque": 9.9, "IsHighTorqueMode": True}
+    assert wheel.latest(models.TORQUE) == {"CurrentMaxTorque": 11.88, "IsHighTorqueMode": True}
     wheel.change(FFB=0)
     wheel.settle()
     assert wheel.latest(models.TORQUE)["CurrentMaxTorque"] == 0
-    assert wheel.status["TorqueCalculated"] is False
 
 
 @pytest.mark.parametrize("base, level, boost, share, scaling, rim, metal, expected", [
@@ -490,7 +489,6 @@ def test_max_torque_as_reported(wheel):
     (12, 15, 0, 0.5, 1, 24, True, 9.0), (6, 15, 0, 1, 0, 24, True, 15.0), (2, 0, 0, 0.8, 0, 0, True, 6.4)])
 def test_max_torque_formula(base, level, boost, share, scaling, rim, metal, expected):
     report = system(base, b53=boost, b55=level)
-    assert torque.reported(report, share) is None
     assert torque.calculated(report, share, scaling, rim, metal) == pytest.approx(expected)
 
 

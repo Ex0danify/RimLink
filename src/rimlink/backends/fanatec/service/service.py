@@ -90,17 +90,13 @@ class Base:
             self.metal_release = not report[29] & 0x40
 
     def max_torque(self):
-        """Returns Nm and whether we had to calculate it."""
         menu, report, system = self.tuning.menu, self.tuning.report, self.system
         if not (menu and report and system):
-            return 0.0, False
+            return 0.0
         share = min(1.0, tuning.decode("FFB", report, menu) * tuning.decode("FOR", report, menu) / 10000)
-        value = torque.reported(system, share)
-        if value is not None:
-            return value, False
         scaling = tuning.decode("FFS", report, menu)
         value = torque.calculated(system, share, scaling, self.rim.rim.id, self.metal_release)
-        return round(value or 0.0, 2), value is not None
+        return round(system.max_torque if value is None else value, 2)
 
 
 class Service:
@@ -272,15 +268,14 @@ class Service:
             self._send(models.TUNING, models.tuning_model(), force)
             return
         menu, system = base.tuning, base.system
-        value, is_calculated = base.max_torque()
         locked = menu.locked
         self._send(models.TUNING, models.tuning_model(menu.menu, menu.report, menu.base_type, locked is None,
                                                       base.rim.rim is not rims.NO_RIM), force)
-        self._send(models.TORQUE, {"CurrentMaxTorque": value,
+        self._send(models.TORQUE, {"CurrentMaxTorque": base.max_torque(),
                                    "IsHighTorqueMode": bool(system and torque.is_high(system))}, force)
         self._send(models.TUNING_STATUS, {
             "Blocked": menu.blocked, "Locked": locked, "Error": menu.error,
-            "HasBackup": menu.backup is not None, "TorqueCalculated": is_calculated}, force)
+            "HasBackup": menu.backup is not None}, force)
 
     def _publish_live(self):
         if self.page in ANGLE_PAGES:

@@ -20,14 +20,10 @@ def is_high(system):
     return system.torque_level == FULL_LEVEL and system.base_type in STRONG
 
 
-def reported(system, share):
-    """Returns None if the base does not tell. `share` is FFB times FOR, up to 1."""
-    if system.max_torque or not share:
-        return system.max_torque
-    return None
-
-
 def calculated(system, share, scaling, rim, metal_release):
+    """The number the original app shows. Some bases report a lower one.
+
+    `share` is FFB times FOR, up to 1."""
     base = system.base_type
     torque = NEWTON_METRES.get(base)
     if torque is None:
