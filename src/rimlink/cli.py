@@ -35,6 +35,8 @@ def parser():
     run.add_argument("--no-ui", action="store_true", help="service only, stop with Ctrl+C")
     window = sub.add_parser("ui", help="Linux: open only the window")
     window.add_argument("--port", type=int, default=1883)
+    sub.add_parser("update", help="Linux: install the latest version")
+    sub.add_parser("uninstall", help="Linux: remove RimLink")
     bun = sub.add_parser("bundle", help="inspect or check a capture bundle")
     bsub = bun.add_subparsers(dest="action", required=True)
     bsub.add_parser("show", help="what is in it").add_argument("file")
@@ -201,13 +203,15 @@ def run_app(args):
         broker.start()
     except BrokerError as error:
         print(error, file=sys.stderr)
+        if ui:
+            ui.run(args.port, PAGES, start_error=str(error))
         return 1
     runner = Runner(args.port, simulate=args.sim, record=args.record, sim_base=sim_base)
     status = 0
     try:
         runner.start()
         if ui:
-            status = ui.run(args.port, PAGES)
+            status = ui.run(args.port, PAGES, simulated=args.sim)
         while not ui:
             time.sleep(1)
     except KeyboardInterrupt:
@@ -218,6 +222,16 @@ def run_app(args):
         if recording:
             print(recording)
     return status
+
+
+def run_setup(option):
+    from rimlink.core.paths import program_dir
+
+    script = program_dir() / "setup.sh"
+    if not script.exists():
+        print("RimLink was not installed with setup.sh", file=sys.stderr)
+        return 1
+    os.execvp("bash", ["bash", str(script), option])
 
 
 def virtual():
@@ -257,6 +271,8 @@ def main(argv=None):
         return virtual()
     if args.command == "run":
         return run_app(args)
+    if args.command in ("update", "uninstall"):
+        return run_setup("--" + args.command)
     if args.command == "ui":
         from rimlink.backends.fanatec.ui import PAGES
         from rimlink.ui import app as ui
