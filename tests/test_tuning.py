@@ -354,7 +354,7 @@ def test_the_mode_is_checked_right_before_switching(wheel):
     wheel.settle()
     assert wheel.sent == [tuning.REQUEST, tuning.TOGGLE_MODE]
     assert wheel.latest(models.TUNING)["SimplifiedMode"] is True
-    assert (wheel.values["SEN"], wheel.values["SenMax"], wheel.status["Locked"]) == (1090, 1090, "standard")
+    assert (wheel.values["SEN"], wheel.values["SenMax"], wheel.status["Locked"]) == (1090, 1090, "auto")
 
 
 def test_a_mode_the_base_already_has_is_not_toggled(wheel):
@@ -367,7 +367,7 @@ def test_a_mode_the_base_already_has_is_not_toggled(wheel):
 
 
 @pytest.mark.parametrize("prepare, reason", [
-    (dict(standard=True), "standard"), (dict(slot=1), "auto"), (dict(slot=1, standard=True), "standard")])
+    (dict(slot=1), "auto"), (dict(slot=1, standard=True), "auto")])
 def test_locked_setups(wheel, prepare, reason):
     for name, value in prepare.items():
         setattr(wheel.base, name, value)
@@ -375,6 +375,56 @@ def test_locked_setups(wheel, prepare, reason):
     wheel.change(FFB=60)
     wheel.act("TuningRestore", {})
     assert (wheel.waiting, wheel.status["Locked"], wheel.status["Blocked"]) == ([], reason, None)
+
+
+@pytest.fixture
+def standard(wheel):
+    """The custom setup in standard mode."""
+    wheel.act("TuningIndexChanged", {"SimplifiedMode": 1, "UserSetupIndex": 1})
+    wheel.settle()
+    wheel.sent.clear()
+    assert (wheel.menu.report[2], wheel.status["Locked"]) == (0x82, None)
+    return wheel
+
+
+@pytest.mark.parametrize("name, value, byte", [
+    ("FFB", 60, 60), ("FFB", 0, 5), ("NDP", 0, 25), ("FUL", 30, 30),
+    ("SEN", 900, 0xDB), ("SEN", 90, 0x93), ("SEN", 1090, 0x7E)])  # the highest angle means automatic
+def test_changes_in_standard_mode(standard, name, value, byte):
+    expected = bytearray(b"\xff\x03\x00\x02" + standard.menu.report[3:63])
+    expected[PLACES[name]] = byte
+    standard.change(UserIndex=1, **{name: value})
+    standard.settle()
+    assert standard.sent == [bytes(expected)]
+    assert (standard.status["Error"], standard.menu.report[2]) == (None, 0x82)
+
+
+def test_standard_mode_leaves_the_advanced_settings_alone(standard):
+    standard.change(FEI=50, INT=3, FOR=20)
+    assert standard.waiting == []
+
+
+def test_a_change_does_not_reach_the_other_mode(standard):
+    standard.change(FFB=60)
+    standard.change(FFB=61)
+    standard.base.standard = False
+    standard.settle()
+    assert (len(standard.sent), standard.status["Error"]) == (1, "setupChanged")
+
+
+def test_each_mode_has_its_own_backup(standard, tmp_path):
+    before = standard.menu.report
+    standard.change(FFB=60)
+    standard.settle()
+    assert standard.status["HasBackup"] is True
+    standard.act("TuningIndexChanged", {"SimplifiedMode": 0, "UserSetupIndex": 1})
+    standard.settle()
+    assert (standard.menu.report[2], standard.status["HasBackup"]) == (2, False)
+    standard.act("TuningIndexChanged", {"SimplifiedMode": 1, "UserSetupIndex": 1})
+    standard.settle()
+    standard.act("TuningRestore", {})
+    standard.settle()
+    assert (standard.menu.report, standard.status["Error"]) == (before, None)
 
 
 def test_compatibility_mode_only_reads(tmp_path):
