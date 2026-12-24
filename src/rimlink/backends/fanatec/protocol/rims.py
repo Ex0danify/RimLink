@@ -37,3 +37,14 @@ def lookup(raw_id, module=0):
         return Rim(1, "UNKNOWN", "Fanatec Steering Wheel", frozenset())
     caps = entry["caps"].get(MODULES.get(module, "none"), [])
     return Rim(entry["id"], entry["code"], entry["name"], frozenset(caps))
+
+
+def search(text):
+    """Returns the raw id by product name for every rim that has all the words in its name."""
+    words, found = set(text.lower().split()), {}
+    for raw_id, rim in _table().items():
+        if rim["name"].lower() == text.lower():
+            return {rim["name"]: int(raw_id)}
+        if words <= set(rim["name"].lower().split()):
+            found.setdefault(rim["name"], int(raw_id))
+    return found
