@@ -112,10 +112,10 @@
     <message id="wheelWrongMode"><source></source><translation>The wheel base is in PlayStation mode. Switch it to PC mode.</translation></message>
     <message id="wheelWithoutDriver"><source></source><translation>The wheel base does not use the driver yet. Unplug it and connect it again.</translation></message>
     <message id="accessNoRule"><source></source><translation>A rule is missing that gives you access to Fanatec devices. This command installs it.</translation></message>
+    <message id="accessOldRule"><source></source><translation>The rule that gives you access to Fanatec devices is outdated. This command installs the new one.</translation></message>
     <message id="accessReplug"><source></source><translation>You have no access yet. Unplug the wheel base and connect it again. If that does not help, log out and in once.</translation></message>
     <message id="copyCommand"><source></source><translation>Copy command</translation></message>
     <message id="openInstructions"><source></source><translation>Open instructions</translation></message>
-    <message id="versionNumber"><source></source><translation>RimLink %1</translation></message>
     <message id="pause"><source></source><translation>Pause</translation></message>
     <message id="resume"><source></source><translation>Resume</translation></message>
     <message id="clearView"><source></source><translation>Clear view</translation></message>

@@ -46,6 +46,9 @@ in your apps menu, and you can delete the download. The system check page tells 
 Your button names and the backups of your wheel settings are in `~/.config/rimlink`. Updates never touch
 them.
 
+RimLink asks GitHub for a new version when it starts and shows a hint if there is one. You install it
+with a click on the system check page.
+
 The virtual one can pretend to be other hardware, for example
 
     rimlink run --sim --base csl-dd --rim "formula v2"

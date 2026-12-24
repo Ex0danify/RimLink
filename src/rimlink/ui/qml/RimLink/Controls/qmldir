@@ -2,4 +2,5 @@ module RimLink.Controls
 Card 1.0 Card.qml
 Choice 1.0 Choice.qml
 Lamp 1.0 Lamp.qml
+UpdateCard 1.0 UpdateCard.qml
 ValueSlider 1.0 ValueSlider.qml

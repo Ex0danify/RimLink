@@ -16,7 +16,7 @@ class Computer:
         self.root, self.kernel, self.usable = root, KERNEL, True
         self.tools = {"mosquitto", "mosquitto_passwd", "dnf"}
         self.write("lib/modules/%s/modules.dep" % KERNEL, "extra/hid-fanatecff/hid-fanatec.ko.xz: x")
-        self.write("etc/udev/rules.d/70-rimlink.rules")
+        self.write("etc/udev/rules.d/70-rimlink.rules", checks.RULE.read_text())
         (root / "sys/module/hid_fanatec").mkdir(parents=True)
         self.plug(BASE)
 
@@ -116,6 +116,8 @@ def test_access(computer):
     assert "70-rimlink.rules" in computer.look()["access"]["command"]
     computer.usable = True
     assert computer.notes() == {}
+    computer.write("etc/udev/rules.d/70-rimlink.rules", "an older one")
+    assert computer.notes() == {"access": ("problem", "accessOldRule")}
 
 
 def test_mosquitto(computer):

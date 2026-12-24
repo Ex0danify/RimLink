@@ -110,12 +110,16 @@ def wheel(devices, sysfs, is_loaded):
 
 
 def access(root, devices, can_use):
+    command = INSTALL_RULE % shlex.quote(str(RULE))
+    ours = root / "etc/udev/rules.d" / RULE.name
+    if ours.exists() and ours.read_bytes() != RULE.read_bytes():
+        return _row("access", PROBLEM, "accessOldRule", command)
     has_rule = any((root / folder / name).exists() for name in RULES
                    for folder in ("etc/udev/rules.d", "usr/lib/udev/rules.d"))
     if devices and all(can_use(device.path, os.R_OK | os.W_OK) for device in devices):
         return _row("access", OK)
     if not has_rule:
-        return _row("access", PROBLEM, "accessNoRule", INSTALL_RULE % shlex.quote(str(RULE)))
+        return _row("access", PROBLEM, "accessNoRule", command)
     return _row("access", PROBLEM, "accessReplug") if devices else _row("access", OK)
 
 

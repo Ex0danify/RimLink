@@ -17,7 +17,7 @@ Flickable {
         loadedUnsigned: qsTrId("loadedUnsigned"), loadedFailed: qsTrId("loadedFailed"),
         wheelMissing: qsTrId("wheelMissing"), wheelWrongMode: qsTrId("wheelWrongMode"),
         wheelWithoutDriver: qsTrId("wheelWithoutDriver"), accessNoRule: qsTrId("accessNoRule"),
-        accessReplug: qsTrId("accessReplug")
+        accessReplug: qsTrId("accessReplug"), accessOldRule: qsTrId("accessOldRule")
     })
     readonly property var looks: ({
         ok: { mark: "✓", color: "#3ddc97" }, waiting: { mark: "…", color: "#8b93a7" },
@@ -42,6 +42,12 @@ Flickable {
         id: column
         width: page.width
         spacing: 12
+
+        UpdateCard {
+            Layout.fillWidth: true
+            updater: bridge.updater
+            version: page.found.version
+        }
 
         Text {
             Layout.fillWidth: true
@@ -153,11 +159,6 @@ Flickable {
                     }
                 }
             }
-        }
-
-        Text {
-            color: "#8b93a7"
-            text: qsTrId("versionNumber").arg(page.found.version)
         }
     }
 }

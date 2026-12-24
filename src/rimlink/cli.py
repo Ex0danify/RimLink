@@ -204,7 +204,7 @@ def run_app(args):
     except BrokerError as error:
         print(error, file=sys.stderr)
         if ui:
-            ui.run(args.port, PAGES, start_error=str(error))
+            restart_if(ui.run(args.port, PAGES, start_error=str(error)) == ui.RESTART)
         return 1
     runner = Runner(args.port, simulate=args.sim, record=args.record, sim_base=sim_base)
     status = 0
@@ -221,7 +221,14 @@ def run_app(args):
         broker.stop()
         if recording:
             print(recording)
+    restart_if(ui and status == ui.RESTART)
     return status
+
+
+def restart_if(is_wanted):
+    """Replaces this process, so everything it used is free again."""
+    if is_wanted:
+        os.execv(sys.executable, [sys.executable, "-m", "rimlink", *sys.argv[1:]])
 
 
 def run_setup(option):
