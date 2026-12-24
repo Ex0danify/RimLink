@@ -52,5 +52,26 @@
     <message id="errorWriteFailed"><source></source><translation>The change could not be sent to the wheel base.</translation></message>
     <message id="restoreBackup"><source></source><translation>Restore this setup</translation></message>
     <message id="restoreHint"><source></source><translation>Brings back the values from before the first change.</translation></message>
+    <message id="monitor"><source></source><translation>Monitor</translation></message>
+    <message id="pause"><source></source><translation>Pause</translation></message>
+    <message id="resume"><source></source><translation>Resume</translation></message>
+    <message id="clearView"><source></source><translation>Clear view</translation></message>
+    <message id="showInputs"><source></source><translation>Show inputs</translation></message>
+    <message id="saveTraffic"><source></source><translation>Save</translation></message>
+    <message id="savedTo"><source></source><translation>Saved to %1</translation></message>
+    <message id="saveFailed"><source></source><translation>Could not save: %1</translation></message>
+    <message id="noTraffic"><source></source><translation>Nothing sent or received yet.</translation></message>
+    <message id="notSent"><source></source><translation>Not sent: %1</translation></message>
+    <message id="allBytes"><source></source><translation>All bytes</translation></message>
+    <message id="copyBytes"><source></source><translation>Copy</translation></message>
+    <message id="kindWriteTuning"><source></source><translation>Write tuning values</translation></message>
+    <message id="kindSelectSetup"><source></source><translation>Select setup</translation></message>
+    <message id="kindReadTuning"><source></source><translation>Read tuning values</translation></message>
+    <message id="kindToggleMode"><source></source><translation>Switch mode</translation></message>
+    <message id="kindEnableReports"><source></source><translation>Turn on system reports</translation></message>
+    <message id="kindReadSystem"><source></source><translation>Read system report</translation></message>
+    <message id="kindTuningValues"><source></source><translation>Tuning values</translation></message>
+    <message id="kindSystemReport"><source></source><translation>System report</translation></message>
+    <message id="kindInput"><source></source><translation>Input</translation></message>
 </context>
 </TS>

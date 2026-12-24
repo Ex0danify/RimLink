@@ -10,6 +10,24 @@ from pathlib import Path
 from .bundle import Bundle
 
 
+def report_row(number, info, data, direction, t=None, error=None):
+    """The direction is in, out or failed."""
+    row = {"t": time.time() if t is None else t, "pid": "0x%04x" % info.pid, "dev": [0, number],
+           "ep": None, "dir": direction, "how": "hidraw", "data": data.hex()}
+    if error:
+        row["error"] = error
+    return row
+
+
+def device_entry(info, descriptor):
+    return {"pid": "0x%04x" % info.pid, "virtual": info.virtual, "report_descriptor": descriptor.hex()}
+
+
+def manifest(devices, **counts):
+    return {"tool": "rimlink device log", "kernel": platform.release(), "devices": devices, **counts,
+            "warnings": []}
+
+
 class DeviceLog:
     def __init__(self, folder):
         folder = Path(folder)
@@ -25,32 +43,28 @@ class DeviceLog:
         self._write({"t": time.time() if t is None else t, "topic": topic, "payload": payload})
 
     def device(self, number, info, descriptor):
-        entry = {"pid": "0x%04x" % info.pid, "virtual": info.virtual, "report_descriptor": descriptor.hex()}
+        entry = device_entry(info, descriptor)
         self._devices[str(number)] = entry
         self._write({"device": number, **entry})
 
-    def record(self, number, info, data, t=None):
+    def record(self, number, info, data, t=None, keep=False):
+        """Leaves out repeats unless told to keep them."""
         key = (number, data[:1])
-        if self._last.get(key) == data:  # idle devices repeat themselves all the time
+        if not keep and self._last.get(key) == data:  # idle devices repeat themselves all the time
             self._repeats += 1
             return
         self._last[key] = data
-        self._report(number, info, data, "in", t)
+        self._write(report_row(number, info, data, "in", t))
 
-    def sent(self, number, info, data, t=None):
-        self._report(number, info, data, "out", t)
-
-    def _report(self, number, info, data, direction, t):
-        self._write({"t": time.time() if t is None else t, "pid": "0x%04x" % info.pid, "dev": [0, number],
-                     "ep": None, "dir": direction, "how": "hidraw", "data": data.hex()})
+    def sent(self, number, info, data, t=None, error=None):
+        self._write(report_row(number, info, data, "failed" if error else "out", t,
+                               str(error) if error else None))
 
     def close(self):
         """Returns the path of the bundle."""
         self._file.close()
-        manifest = {"tool": "rimlink device log", "kernel": platform.release(), "devices": self._devices,
-                    "skipped_repeats": self._repeats, "warnings": []}
-        return Bundle(manifest, hid=self._recorded("dir"), mqtt=self._recorded("topic")).save(
-            self.path.with_suffix(".zip"))
+        return Bundle(manifest(self._devices, skipped_repeats=self._repeats), hid=self._recorded("dir"),
+                      mqtt=self._recorded("topic")).save(self.path.with_suffix(".zip"))
 
     def _recorded(self, key):
         """Reads back the rows that have this key, one at a time."""

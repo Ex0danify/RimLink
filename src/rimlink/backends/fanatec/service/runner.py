@@ -8,6 +8,7 @@ from ....core.bus import Bus
 from ....core.devicelog import DeviceLog
 from .. import sim
 from ..device import hidraw
+from ..protocol import tuning
 from . import models
 from .service import Service
 
@@ -59,7 +60,7 @@ class Runner:
 
     def _publish(self, topic, body):
         text = self.bus.publish(topic, body)
-        if self.recorder:
+        if self.recorder and topic != models.MONITOR:  # the recording has these reports already
             self.recorder.message(topic, text)
 
     def _received(self, topic, payload):
@@ -87,22 +88,24 @@ class Runner:
                 self.recorder.message(topic, payload)
             self.service.message(payload)
         elif kind == "report":
-            path, data = args
+            path, data, t = args
             number, device = self._open.get(path, (None, None))
             if device:
                 if self.recorder:
-                    self.recorder.record(number, device.info, data)
+                    self.recorder.record(number, device.info, data, t, keep=tuning.is_report(data))
+                self.service.monitor.received(number, device.info, data, t)
                 self.service.report(path, data)
         elif kind == "written":
             path, device, data, t, error = args
             number, current = self._open.get(path, (None, None))
             if current is not device:  # unplugged
                 return
+            if self.recorder:
+                self.recorder.sent(number, device.info, data, t, error)
+            self.service.monitor.sent(number, device.info, data, t, error)
             if error:
                 log.warning("cannot write to %s: %s", path, error)
                 self.service.write_failed(path)
-            elif self.recorder:
-                self.recorder.sent(number, device.info, data, t)
         elif kind == "gone":
             path = args[0]
             entry = self._open.pop(path, None)
@@ -127,6 +130,7 @@ class Runner:
             self._open[path] = (self._numbers, device)
             if self.recorder:
                 self.recorder.device(self._numbers, device.info, device.descriptor)
+            self.service.monitor.device(self._numbers, device.info, device.descriptor)
             reader = threading.Thread(target=self._read, args=(path, device), name="reader", daemon=True)
             reader.start()
             writer = threading.Thread(target=self._write, args=(path, device, outbox), name="writer",
@@ -159,7 +163,7 @@ class Runner:
                 self.events.put(("gone", path))
                 return
             if data:
-                self.events.put(("report", path, data))
+                self.events.put(("report", path, data, time.time()))
 
     def _write(self, path, device, outbox):
         while (data := outbox.get()) is not None:

@@ -81,6 +81,8 @@ REPORTS_PER_TURN = 100
 
 def drain(number, dev, decoder, log):
     """Handles what has arrived and returns False once the device is gone."""
+    from rimlink.backends.fanatec.protocol import tuning
+
     timeout = 0.05
     for _ in range(REPORTS_PER_TURN):  # a busy device must not starve the others
         try:
@@ -90,7 +92,7 @@ def drain(number, dev, decoder, log):
         if not report:
             return True
         if log:
-            log.record(number, dev.info, report)
+            log.record(number, dev.info, report, keep=tuning.is_report(report))
         for name, value in decoder.feed(report).items():
             print("%d: %s = %s" % (number, name, value))
         timeout = 0

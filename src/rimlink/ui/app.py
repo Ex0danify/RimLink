@@ -17,6 +17,7 @@ HERE = Path(__file__).parent
 class Bridge(QObject):
     changed = Signal()
     opened = Signal()
+    streamed = Signal("QVariantMap")
     received = Signal(str, str)  # crosses from the MQTT thread to Qt's
 
     def __init__(self, pages):
@@ -50,6 +51,10 @@ class Bridge(QObject):
             self.opened.emit()
             self._publish(*self.pages.pages[index].opened)
 
+    @Property(bool, notify=opened)
+    def needsDevice(self):
+        return self.pages.pages[self._current].needs_device
+
     @Slot(str, "QVariantMap")
     def act(self, name, values):
         self._publish(*self.pages.action(name, values))
@@ -63,6 +68,9 @@ class Bridge(QObject):
         try:
             body = json.loads(payload)
         except ValueError:
+            return
+        if topic in self.pages.streams:
+            self.streamed.emit(body)
             return
         was_online = self._state["serviceOnline"]
         fresh = dict(self._state)
@@ -104,7 +112,8 @@ def run(port, pages):
     QQuickStyle.setStyle("Basic")
     bridge = Bridge(pages)
     engine = load(app, bridge)
-    bridge.bus = Bus("sub_client", pages.topics, bridge.received.emit, bridge.request, port)
+    topics = (*pages.topics, *pages.streams)
+    bridge.bus = Bus("sub_client", topics, bridge.received.emit, bridge.request, port)
     bridge.bus.start()
     signal.signal(signal.SIGINT, lambda *_: app.quit())
     wake = QTimer()  # gives Python a chance to see Ctrl+C

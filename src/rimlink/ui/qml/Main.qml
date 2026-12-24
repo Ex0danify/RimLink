@@ -6,6 +6,7 @@ import RimLink.Controls
 Window {
     id: window
     readonly property var now: bridge.state
+    readonly property bool showsPage: now.connected || !bridge.needsDevice
 
     width: 1100
     height: 720
@@ -84,9 +85,9 @@ Window {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 source: bridge.page
-                visible: window.now.connected
+                visible: window.showsPage
             }
-            Item { Layout.fillHeight: true; visible: !window.now.connected }
+            Item { Layout.fillHeight: true; visible: !window.showsPage }
         }
     }
 }
