@@ -14,6 +14,7 @@ def initial():
     return {"serviceOnline": False, "connected": False, "baseName": "", "firmware": "", "rimName": "",
             "hasAngle": False, "angle": 0, "maxAngle": 0, "lit": [], "joystick": [], "noPermission": False,
             "rim": 0, "hasDial": False, "rotaries": [],
+            "monitorSaved": "", "monitorFolder": "", "monitorError": "",
             **NO_TUNING, **dict.fromkeys(FLAGS, False), **encoders}
 
 
@@ -42,6 +43,9 @@ def apply(state, topic, body):
             _show_rotaries(state, (1, 2, 3))
     elif topic == models.TUNING:
         _apply_tuning(state, body)
+    elif topic == models.MONITOR_STATUS:
+        state.update(monitorSaved=body.get("Saved") or "", monitorFolder=body.get("Folder") or "",
+                     monitorError=body.get("Error") or "")
     elif topic == models.TORQUE:
         state["torque"] = body.get("CurrentMaxTorque") or 0
     elif topic == models.TUNING_STATUS:

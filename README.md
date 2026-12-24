@@ -35,6 +35,9 @@ To try it you need Python 3.12 or newer and Mosquitto from your distribution.
     rimlink run          # with a wheel base
     rimlink run --sim    # with a virtual one
 
+The monitor page shows what RimLink sends to the wheel base and what it answers. If something goes
+wrong, open it and press Save to get a file you can attach to a bug report.
+
 ## Help wanted: hardware captures
 
 If you own Fanatec hardware and still run Windows, the capture tool records what the official

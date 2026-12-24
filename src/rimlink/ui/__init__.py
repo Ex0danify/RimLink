@@ -9,6 +9,7 @@ class Page:
     title: str  # text id
     source: Path  # QML file
     opened: tuple[str, dict]  # topic and message sent when it opens
+    needs_device: bool = True  # hidden while no device is connected
 
 
 @dataclass(frozen=True)
@@ -25,3 +26,4 @@ class Pages:
     initial: Callable[[], dict]
     apply: Callable[[dict, str, dict], None]  # changes the state for one message
     action: Callable[[str, dict], tuple[str, dict]]
+    streams: tuple[str, ...] = ()  # topics that go straight to the open page, not into the state

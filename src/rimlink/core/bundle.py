@@ -21,8 +21,8 @@ class Bundle:
     hid: list = field(default_factory=list)
     logs: dict = field(default_factory=dict)  # file name -> text
 
-    def save(self, path):
-        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+    def save(self, path, overwrite=True):
+        with zipfile.ZipFile(path, "w" if overwrite else "x", zipfile.ZIP_DEFLATED) as z:
             z.writestr("manifest.json", json.dumps({"format": FORMAT, **self.manifest}, indent=2))
             for name in STREAMS:
                 # row by row, so a long recording does not have to fit in memory

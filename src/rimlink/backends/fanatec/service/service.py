@@ -10,6 +10,7 @@ from ..sdk.backup import Backups, default_folder
 from ..sdk.inputs import HAT_CENTRED, RimInputs
 from ..sdk.tuning import TuningMenu
 from . import models
+from .monitor import Monitor
 
 # wheel bases in PC mode; only these three report a rotation range we can use
 BASE_PIDS = {0x0001, 0x0002, 0x0004, 0x0005, 0x0006, 0x0007, 0x0011, 0x0020, 0x0197, 0x038E, 0x0E03}
@@ -18,6 +19,7 @@ DD_MAX_ROTATION, LEGACY_ROTATION = 2520, 900
 X, RX, RY, HAT = 0x30, 0x33, 0x34, 0x39
 RIM_PAGES = ("home", "steeringwheel")
 TUNING_PAGE = "wheelbase"
+MONITOR_PAGE = "monitor"
 ANGLE_PAGES = ("home", TUNING_PAGE)
 RANGE_EVERY = 1.0  # seconds between reads of the rotation range
 log = logging.getLogger(__name__)
@@ -112,6 +114,7 @@ class Service:
         self.base = None
         self.denied = False
         self._sent = {}
+        self.monitor = Monitor(lambda topic, body: self._publish(topic, body))
 
     def device_added(self, key, device):
         """Returns True if this device became the wheel base."""
@@ -170,6 +173,7 @@ class Service:
                 self._publish_tuning()
             self.base.rim.expire()
             self._publish_live()
+        self.monitor.tick()
 
     def message(self, payload):
         """An action from the UI."""
@@ -184,6 +188,7 @@ class Service:
             self.publish_all()
         elif action == "SetPageContext" and isinstance(message, str):
             self.page = message
+            self.monitor.open(message == MONITOR_PAGE)
             if message in RIM_PAGES:
                 self._publish_rim(force=True)
             if message in ANGLE_PAGES:
@@ -199,6 +204,15 @@ class Service:
             except (ValueError, TypeError, OverflowError):
                 log.warning("unusable values for %s", action)
             self._publish_tuning()
+        elif action in ("MonitorInputs", "MonitorSave"):
+            try:
+                values = json.loads(message)
+                if action == "MonitorSave":
+                    self.monitor.save(values["Folder"])
+                else:
+                    self.monitor.show_inputs(bool(values["Show"]))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                log.warning("unusable values for %s", action)
         else:
             log.info("ignored action %s", action)
 

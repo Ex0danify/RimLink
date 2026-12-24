@@ -9,9 +9,9 @@ from . import state
 HERE = Path(__file__).parent
 
 
-def page(title, source, context):
+def page(title, source, context, needs_device=True):
     opened = {"Action": "SetPageContext", "Message": context}
-    return Page(title, HERE / "qml" / source, (models.IN_TOPIC, opened))
+    return Page(title, HERE / "qml" / source, (models.IN_TOPIC, opened), needs_device)
 
 
 def action(name, values):
@@ -19,10 +19,13 @@ def action(name, values):
 
 
 PAGES = Pages(
-    pages=(page("home", "WheelPage.qml", "home"), page("tuning", "TuningPage.qml", "wheelbase")),
+    pages=(page("home", "WheelPage.qml", "home"), page("tuning", "TuningPage.qml", "wheelbase"),
+           page("monitor", "MonitorPage.qml", "monitor", needs_device=False)),
     catalogue=HERE / "i18n" / "fanatec_en.qm",
     topics=(models.HEALTH, models.ACCESS, models.DEVICE_INFO, models.ANGLE, models.BUTTONS, models.JOYSTICK,
-            models.CHANGE, models.MPS, models.PARTS, models.TUNING, models.TORQUE, models.TUNING_STATUS),
+            models.CHANGE, models.MPS, models.PARTS, models.TUNING, models.TORQUE, models.TUNING_STATUS,
+            models.MONITOR_STATUS),
+    streams=(models.MONITOR,),
     health=models.HEALTH,
     requests=((models.IN_TOPIC, {"Action": "LoadDeviceList", "Message": "Refresh"}),),
     initial=state.initial,
