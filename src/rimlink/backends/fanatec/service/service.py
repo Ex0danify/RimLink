@@ -2,11 +2,13 @@
 import json
 import logging
 import time
+from pathlib import Path
 
 from .... import __version__
 from ....core import hid
 from ..protocol import rims, sysreport, torque, tuning
 from ..sdk.backup import Backups, default_folder
+from ..sdk.controls import ButtonNames, keys_of, kind_of
 from ..sdk.inputs import HAT_CENTRED, RimInputs
 from ..sdk.tuning import TuningMenu
 from . import models
@@ -51,6 +53,8 @@ class Base:
         self.system = None
         self.module = 0
         self.rim = RimInputs(rims.NO_RIM)
+        self.pressed = []
+        self.seen = []  # every control used so far
         self.x = None
         self.metal_release = True
 
@@ -71,6 +75,7 @@ class Base:
         if rim != self.rim.rim or system.button_module != self.module:
             self.module = system.button_module
             self.rim = RimInputs(rim, self.module)
+            self.pressed, self.seen = [], []
         self.system = system
         return True
 
@@ -84,7 +89,10 @@ class Base:
         hat = axes.get(HAT, HAT_CENTRED)
         # the joystick counts from 0 to 255 even if the descriptor calls it signed
         stick = (axes[RX] & 0xFF, axes[RY] & 0xFF) if RX in axes and RY in axes else None
-        self.rim.feed(pressed, hat if 0 <= hat < HAT_CENTRED else HAT_CENTRED, stick)
+        hat = hat if 0 <= hat < HAT_CENTRED else HAT_CENTRED
+        self.rim.feed(pressed, hat, stick)
+        self.pressed = keys_of(pressed, hat)
+        self.seen += [key for key in self.pressed if key not in self.seen]
         self.x = axes.get(X, self.x)
         if len(report) == 34 and report[30] != 0xFF:
             self.metal_release = not report[29] & 0x40
@@ -105,6 +113,9 @@ class Service:
         self._publish = publish
         self._send_report = send
         self._folder = folder or default_folder()
+        self._names_folder = (Path(folder) if folder else default_folder().parent) / "buttons"
+        self._names = None
+        self._names_failed = False
         self._backups = {}  # kept when the base is replugged
         self.page = "home"
         self.base = None
@@ -209,8 +220,43 @@ class Service:
                     self.monitor.show_inputs(bool(values["Show"]))
             except (ValueError, KeyError, TypeError, AttributeError):
                 log.warning("unusable values for %s", action)
+        elif action in ("ControlName", "ControlForget", "ControlsClear"):
+            try:
+                self._controls_action(action, json.loads(message))
+            except (ValueError, KeyError, TypeError):
+                log.warning("unusable values for %s", action)
+            self._publish_controls()
         else:
             log.info("ignored action %s", action)
+
+    def _controls_action(self, action, values):
+        if not self.base:
+            return
+        if action == "ControlsClear":
+            self.base.seen = []
+            return
+        names = self._names_for_rim()
+        if not names:
+            return
+        try:
+            if action == "ControlName":
+                names.set(values["Key"], values["Label"], values["X"], values["Y"])
+            else:
+                names.forget(values["Key"])
+            self._names_failed = False
+        except OSError as error:
+            log.warning("cannot save the button names: %s", error)
+            self._names_failed = True
+
+    def _names_for_rim(self):
+        """Returns None if we do not know the rim."""
+        rim = self.base.rim.rim
+        if rim.id <= 1:
+            return None
+        if not self._names or self._names.code != rim.code:
+            self._names = ButtonNames(self._names_folder, rim.code, self.base.device.info.virtual)
+            self._names_failed = False
+        return self._names
 
     def _read_tuning(self):
         if self.base and self.base.tuning.report is None:
@@ -295,10 +341,23 @@ class Service:
             return
         rim = self.base.rim
         mps = dict.fromkeys("r1m r1 r2m r2 r3m r3".split(), 0)
-        self._send(models.PARTS, {"Rim": rim.rim.id, "Dial": "RotaryEncoder" in rim.rim.caps,
-                                  "Switches": "MultiPositionSwitch" in rim.rim.caps}, force)
+        self._publish_controls(force)
         self._send(models.BUTTONS, {"Buttons": [{"buttonIndex": i} for i in rim.lit]}, force)
         self._send(models.INPUTS, dict.fromkeys(models.PADDLES, 0.0), force)
         self._send(models.MPS, {**rim.encoders(), **mps}, force)
         self._send(models.JOYSTICK, dict(rim.joystick), force)
         self._send(models.CHANGE, {**rim.flags, "swt": rim.rim.id}, force)
+
+    def _publish_controls(self, force=False):
+        if not self.base:
+            return
+        base, names = self.base, self._names_for_rim()
+        caps, entries = base.rim.rim.caps, names.entries if names else {}
+        nothing = {"label": "", "x": None, "y": None}
+        controls = [{"key": key, "kind": kind_of(key, caps), "on": key in base.pressed,
+                     "seen": key in base.seen, **entries.get(key, nothing)}
+                    for key in dict.fromkeys((*base.seen, *entries))]
+        self._send(models.CONTROLS, {
+            "Controls": controls, "CanName": names is not None, "Failed": self._names_failed,
+            "Joystick": "AnalogJoystick" in caps,
+            "File": str(names.path) if names and names.is_own else ""}, force)

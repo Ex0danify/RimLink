@@ -3,19 +3,18 @@ from ..protocol import rims
 from ..protocol.tuning import SETTINGS
 from ..service import models
 
-FLAGS = ("suv", "sdv", "elv", "erv", "ebrl", "ebrr")
 NO_TUNING = {"readOnly": True, "settings": {}, "setup": -1, "standard": False, "torque": 0,
              "highTorque": False, "tuningBlocked": "", "tuningLocked": "", "tuningError": "",
              "hasBackup": False}
+NO_CONTROLS = {"controls": [], "canName": False, "namesFailed": False, "namesFile": "", "hasJoystick": False,
+               "joystick": []}
 
 
 def initial():
-    encoders = {"r%d%sv" % (number, side): False for number in range(1, 5) for side in "lr"}
     return {"serviceOnline": False, "connected": False, "baseName": "", "firmware": "", "rimName": "",
-            "hasAngle": False, "angle": 0, "maxAngle": 0, "lit": [], "joystick": [], "noPermission": False,
-            "rim": 0, "hasDial": False, "rotaries": [],
+            "hasAngle": False, "angle": 0, "maxAngle": 0, "noPermission": False,
             "monitorSaved": "", "monitorFolder": "", "monitorError": "",
-            **NO_TUNING, **dict.fromkeys(FLAGS, False), **encoders}
+            **NO_TUNING, **NO_CONTROLS}
 
 
 def apply(state, topic, body):
@@ -33,14 +32,11 @@ def apply(state, topic, body):
         state.update(connected=bool(body.get("IsConnected")), baseName=body.get("Name") or "",
                      firmware=body.get("WheelBaseFirmwareVersion") or "")
         if not state["connected"]:
-            state.update(NO_TUNING, rimName="", hasAngle=False, lit=[], joystick=[], rim=0, hasDial=False,
-                         rotaries=[])
-    elif topic == models.PARTS:
-        if body.get("Rim") != state["rim"]:
-            state.update(rim=body.get("Rim"), rotaries=[])
-        state["hasDial"] = bool(body.get("Dial"))
-        if body.get("Switches"):
-            _show_rotaries(state, (1, 2, 3))
+            state.update({**NO_TUNING, **NO_CONTROLS}, rimName="", hasAngle=False)
+    elif topic == models.CONTROLS:
+        state.update(controls=body.get("Controls") or [], canName=bool(body.get("CanName")),
+                     namesFailed=bool(body.get("Failed")), namesFile=body.get("File") or "",
+                     hasJoystick=bool(body.get("Joystick")))
     elif topic == models.TUNING:
         _apply_tuning(state, body)
     elif topic == models.MONITOR_STATUS:
@@ -56,16 +52,10 @@ def apply(state, topic, body):
     elif topic == models.ANGLE:
         state.update(hasAngle=body.get("a") is not None, angle=body.get("a") or 0,
                      maxAngle=body.get("ma") or 0)
-    elif topic == models.BUTTONS:
-        state["lit"] = [button["buttonIndex"] for button in body.get("Buttons") or []]
     elif topic == models.JOYSTICK:
         state["joystick"] = [key for key, on in body.items() if on]
     elif topic == models.CHANGE:
-        state.update({flag: bool(body.get(flag)) for flag in FLAGS}, rimName=rims.name_of(body.get("swt")))
-    elif topic == models.MPS:
-        state.update({key: bool(value) for key, value in body.items() if key.endswith("v")})
-        # one that turns is there, even if the rim table does not say so
-        _show_rotaries(state, [int(key[1]) for key, value in body.items() if key.endswith("v") and value])
+        state["rimName"] = rims.name_of(body.get("swt"))
 
 
 def _apply_tuning(state, body):
@@ -82,7 +72,3 @@ def _apply_tuning(state, body):
                               "high": values.get(prefix + "Max", 1),
                               "step": values.get(name + "TickerFrequency", 1)}
     state.update(settings=settings, setup=values["UserIndex"], standard=standard)
-
-
-def _show_rotaries(state, numbers):
-    state["rotaries"] = sorted({*state["rotaries"], *numbers})
