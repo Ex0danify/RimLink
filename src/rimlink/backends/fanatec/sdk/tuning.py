@@ -20,13 +20,13 @@ class Read:
 
 @dataclass
 class Change:
-    slot: int
+    place: int  # the slot byte, which also holds the mode
     values: dict
 
 
 @dataclass
 class Restore:
-    slot: int
+    place: int
 
 
 @dataclass
@@ -90,8 +90,6 @@ class TuningMenu:
         """Why the values cannot be changed, or None."""
         if self.blocked:
             return self.blocked
-        if tuning.is_standard(self.report):
-            return "standard"
         if tuning.setup_of(self.report, self.menu) == 0:
             return "auto"
         return None
@@ -100,7 +98,7 @@ class TuningMenu:
     def backup(self):
         if self.locked:
             return None
-        return self.backups.find(tuning.slot_of(self.report), self.menu)
+        return self.backups.find(self.report[tuning.SLOT], self.menu)
 
     def read(self):
         if self.writable and not self.is_busy:
@@ -117,7 +115,7 @@ class TuningMenu:
         if self._is_selecting():
             self.error = "busy"
             return
-        shown = self.menu.names(standard=False)
+        shown = self.menu.names(tuning.is_standard(self.report))
         values = {name: value for name, value in values.items() if name in shown}
         if not values:
             return
@@ -125,7 +123,7 @@ class TuningMenu:
         if isinstance(last, Change):
             last.values.update(values)
         else:
-            self._add(Change(tuning.slot_of(self.report), values))
+            self._add(Change(self.report[tuning.SLOT], values))
 
     def allow(self):
         try:
@@ -137,7 +135,7 @@ class TuningMenu:
         if self.locked or self.is_busy:
             return
         self.error = None
-        self._add(Restore(tuning.slot_of(self.report)))
+        self._add(Restore(self.report[tuning.SLOT]))
 
     def select(self, setup=None, standard=None):
         if self.blocked:
@@ -205,7 +203,7 @@ class TuningMenu:
                 self._switch_mode(job.standard)
             elif isinstance(job, SelectSetup):
                 self._select_setup(job.setup)
-            elif self.locked or job.slot != tuning.slot_of(self.report):
+            elif self.locked or job.place != self.report[tuning.SLOT]:
                 self._fail("setupChanged")
             elif isinstance(job, Change):
                 self._store(tuning.changed(self.report, job.values, self.menu))

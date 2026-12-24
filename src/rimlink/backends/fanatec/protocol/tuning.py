@@ -128,14 +128,15 @@ def decode(name, report, menu):
     return raw * 10 if name in IN_TENS else raw
 
 
-def encode(name, value, menu):
+def encode(name, value, menu, standard=False):
     setting = SETTINGS[name]
+    low, high, _ = limits(name, menu, standard)
     if name == "SEN":
-        if value >= menu.sen_auto:
+        if value >= high:
             return SEN_AUTO_RAW if menu.direct else menu.sen_auto // 10
-        tens = max(setting.low, value) // 10
+        tens = max(low, value) // 10
         return tens - 0x7F & 0xFF if menu.direct else tens
-    value = min(max(value, setting.low), setting.high)
+    value = min(max(value, low), high)
     if name in IN_TENS:
         return value // 10
     return value // setting.step * setting.step & 0xFF
@@ -145,7 +146,7 @@ def changed(report, values, menu):
     data = bytearray(report)
     for name, value in values.items():
         if value != decode(name, report, menu):
-            data[SETTINGS[name].at] = encode(name, value, menu)
+            data[SETTINGS[name].at] = encode(name, value, menu, is_standard(report))
     return bytes(data)
 
 
@@ -155,7 +156,7 @@ def write(report):
 
 
 def confirms(sent, report):
-    return report[SLOT:LENGTH - 1] == sent[SLOT + 1:]
+    return slot_of(report) == sent[SLOT + 1] and report[SLOT + 1:LENGTH - 1] == sent[SLOT + 2:]
 
 
 def is_valid(report, menu):

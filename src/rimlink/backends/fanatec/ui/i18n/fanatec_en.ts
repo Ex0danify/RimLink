@@ -79,7 +79,7 @@
     <message id="tuningUnsupported"><source></source><translation>RimLink does not know the tuning menu of this wheel base.</translation></message>
     <message id="tuningCompatibility"><source></source><translation>The wheel base runs in a compatibility mode. Switch it to PC mode to change values.</translation></message>
     <message id="tuningUnconfirmed"><source></source><translation>Experimental. Nobody has tested changing values on this wheel base yet. Only continue if you accept that risk.</translation></message>
-    <message id="tuningStandard"><source></source><translation>The values can only be changed in advanced mode for now.</translation></message>
+    <message id="tuningStandard"><source></source><translation>Nobody has tested changes in standard mode on a real wheel base yet. After a change, compare the value with its display.</translation></message>
     <message id="tuningAuto"><source></source><translation>The auto setup cannot be changed. Choose one of the other setups.</translation></message>
     <message id="allowTuning"><source></source><translation>Allow changes</translation></message>
     <message id="errorNoReply"><source></source><translation>The wheel base did not answer. Check the value on its display.</translation></message>

@@ -20,7 +20,7 @@ Flickable {
     readonly property var notes: ({
         noAccess: qsTrId("tuningNoAccess"), noValues: qsTrId("tuningNoValues"),
         unsupported: qsTrId("tuningUnsupported"), compatibility: qsTrId("tuningCompatibility"),
-        unconfirmed: qsTrId("tuningUnconfirmed"), standard: qsTrId("tuningStandard"), auto: qsTrId("tuningAuto")
+        unconfirmed: qsTrId("tuningUnconfirmed"), auto: qsTrId("tuningAuto")
     })
     readonly property var errors: ({
         noReply: qsTrId("errorNoReply"), refused: qsTrId("errorRefused"), busy: qsTrId("errorBusy"),
@@ -104,7 +104,8 @@ Flickable {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: "#ffb454"
-                text: page.notes[page.now.tuningLocked] || ""
+                text: page.notes[page.now.tuningLocked]
+                      || (page.ready && page.now.standard ? qsTrId("tuningStandard") : "")
             }
             Choice {
                 visible: page.now.tuningBlocked === "unconfirmed"

@@ -7,30 +7,36 @@ from ..protocol import tuning
 
 
 class Backups:
+    """A place is the slot byte of a report. Both modes have their own backups."""
+
     def __init__(self, folder, key, firmware):
         self.folder, self.key, self.firmware = Path(folder), key, firmware
         self._saved = set()
-        self._known = {}  # slot -> report or None
+        self._known = {}  # place -> report or None
+
+    def _name(self, place, when):
+        mode = "standard" if place & tuning.STANDARD else "slot"
+        return "%s-%s%d-%s.json" % (self.key, mode, place & ~tuning.STANDARD, when)
 
     def keep(self, report):
-        """Saves the first report of each slot. Raises OSError if that fails."""
-        slot = tuning.slot_of(report)
-        if slot in self._saved:
+        """Saves the first report of each place. Raises OSError if that fails."""
+        place = report[tuning.SLOT]
+        if place in self._saved:
             return
         self.folder.mkdir(parents=True, exist_ok=True)
-        name = "%s-slot%d-%s.json" % (self.key, slot, time.strftime("%Y%m%d-%H%M%S"))
+        name = self._name(place, time.strftime("%Y%m%d-%H%M%S"))
         with open(self.folder / name, "x", encoding="utf-8") as f:
             json.dump({"base": self.key, "firmware": self.firmware, "report": report.hex()}, f)
-        self._saved.add(slot)
-        self._known[slot] = report
+        self._saved.add(place)
+        self._known[place] = report
 
-    def find(self, slot, menu):
-        if slot not in self._known:
-            self._known[slot] = self._load(slot, menu)
-        return self._known[slot]
+    def find(self, place, menu):
+        if place not in self._known:
+            self._known[place] = self._load(place, menu)
+        return self._known[place]
 
-    def _load(self, slot, menu):
-        files = sorted(self.folder.glob("%s-slot%d-*.json" % (self.key, slot)))
+    def _load(self, place, menu):
+        files = sorted(self.folder.glob(self._name(place, "*")))
         if not files:
             return None
         try:
@@ -40,7 +46,7 @@ class Backups:
         except (OSError, ValueError, KeyError, TypeError):
             return None
         # another firmware may use the bytes differently
-        usable = same_base and tuning.is_report(report) and report[tuning.SLOT] == slot
+        usable = same_base and tuning.is_report(report) and report[tuning.SLOT] == place
         return report if usable and tuning.is_valid(report, menu) else None
 
     @property
