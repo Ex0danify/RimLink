@@ -3,7 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // Emits moved on release and keeps showing value until the owner changes it.
-RowLayout {
+GridLayout {
     id: row
     property alias label: caption.text
     property real value: 0
@@ -25,12 +25,15 @@ RowLayout {
     }
     function position() { return hasTop && value >= topValue ? high + step : value }
 
-    spacing: 12
+    columns: 2
+    columnSpacing: 12
+    rowSpacing: 0
     opacity: enabled ? 1 : 0.55
 
     Text {
         id: caption
-        Layout.preferredWidth: 150
+        Layout.columnSpan: 2
+        Layout.fillWidth: true
         color: "white"
         font.pixelSize: 13
         elide: Text.ElideRight

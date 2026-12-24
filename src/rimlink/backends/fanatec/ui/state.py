@@ -5,7 +5,7 @@ from ..service import models
 
 FLAGS = ("suv", "sdv", "elv", "erv", "ebrl", "ebrr")
 NO_TUNING = {"readOnly": True, "settings": {}, "setup": -1, "standard": False, "torque": 0,
-             "torqueCalculated": False, "tuningBlocked": "", "tuningLocked": "", "tuningError": "",
+             "highTorque": False, "tuningBlocked": "", "tuningLocked": "", "tuningError": "",
              "hasBackup": False}
 
 
@@ -47,13 +47,12 @@ def apply(state, topic, body):
         state.update(monitorSaved=body.get("Saved") or "", monitorFolder=body.get("Folder") or "",
                      monitorError=body.get("Error") or "")
     elif topic == models.TORQUE:
-        state["torque"] = body.get("CurrentMaxTorque") or 0
+        state.update(torque=body.get("CurrentMaxTorque") or 0, highTorque=bool(body.get("IsHighTorqueMode")))
     elif topic == models.TUNING_STATUS:
         blocked = body.get("Blocked") or ""
         state.update(readOnly=bool(blocked), tuningBlocked=blocked, tuningLocked=body.get("Locked") or "",
                      tuningError=body.get("Error") or "",
-                     hasBackup=bool(body.get("HasBackup")),
-                     torqueCalculated=bool(body.get("TorqueCalculated")))
+                     hasBackup=bool(body.get("HasBackup")))
     elif topic == models.ANGLE:
         state.update(hasAngle=body.get("a") is not None, angle=body.get("a") or 0,
                      maxAngle=body.get("ma") or 0)

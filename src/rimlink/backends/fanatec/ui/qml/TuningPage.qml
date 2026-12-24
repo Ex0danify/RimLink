@@ -7,8 +7,9 @@ Flickable {
     readonly property var now: bridge.state
     readonly property bool ready: now.setup >= 0
     // a fixed model, so a slider is not recreated while it is held
-    readonly property var names: ["SEN", "FFB", "FUL", "NDP", "NFR", "NIN", "INT", "FEI", "FOR", "SPR", "DPR",
-                                  "DRI", "FFS"]
+    readonly property var names: ["SEN", "INT", "FFB", "FEI", "FUL", "FFS", "DRI", "FOR", "NDP", "SPR", "NFR",
+                                  "DPR", "NIN"]
+    readonly property var percentages: ["FFB", "FUL", "NDP", "NFR", "NIN", "FOR", "SPR", "DPR"]
     readonly property var labels: ({
         SEN: qsTrId("settingSEN"), FFB: qsTrId("settingFFB"), FUL: qsTrId("settingFUL"),
         NDP: qsTrId("settingNDP"), NFR: qsTrId("settingNFR"), NIN: qsTrId("settingNIN"),
@@ -30,6 +31,16 @@ Flickable {
     contentHeight: column.implicitHeight
     clip: true
     boundsBehavior: Flickable.StopAtBounds
+
+    function valueText(name, number) {
+        if (name === "SEN")
+            return qsTrId("degrees").arg(number)
+        if (name === "FFS")
+            return number ? qsTrId("scalingPeak") : qsTrId("scalingLinear")
+        if (number === 0 && name !== "FEI")
+            return qsTrId("valueOff")
+        return percentages.indexOf(name) >= 0 ? qsTrId("percent").arg(number) : String(number)
+    }
 
     ColumnLayout {
         id: column
@@ -59,7 +70,7 @@ Flickable {
                 Text {
                     visible: page.ready
                     color: "#c6ccda"
-                    text: (page.now.torqueCalculated ? qsTrId("maxTorqueCalculated") : qsTrId("maxTorque"))
+                    text: (page.now.highTorque ? qsTrId("maxTorqueHigh") : qsTrId("maxTorque"))
                           .arg(Number(page.now.torque).toLocaleString(Qt.locale(), "f", 1))
                 }
                 Choice {
@@ -111,7 +122,7 @@ Flickable {
                 width: parent.width
                 columns: 2
                 columnSpacing: 40
-                rowSpacing: 6
+                rowSpacing: 12
 
                 Repeater {
                     model: page.names
@@ -134,7 +145,7 @@ Flickable {
                         high: topValue - (isAngle ? 10 : 0)
                         step: setting ? setting.step : 1
                         value: setting ? setting.value : 0
-                        format: number => isAngle ? qsTrId("degrees").arg(number) : String(number)
+                        format: number => page.valueText(modelData, number)
                         onMoved: value => {
                             const change = { UserIndex: page.now.setup }
                             change[modelData] = Math.round(value)
