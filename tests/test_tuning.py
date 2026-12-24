@@ -426,7 +426,7 @@ def test_backup_and_restore(wheel, tmp_path):
     wheel.settle()
     wheel.change(INT=9)
     wheel.settle()
-    saved, = tmp_path.glob("*.json")
+    saved, = (tmp_path / "backups").glob("*.json")
     assert bytes.fromhex(json.loads(saved.read_text())["report"]) == frame("ff0303" + START)
     assert wheel.status["HasBackup"] is True
     wheel.act("TuningRestore", {})

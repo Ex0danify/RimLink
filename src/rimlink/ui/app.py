@@ -11,27 +11,57 @@ from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
 
 from ..core.bus import Bus
+from .updater import Updater
 
 HERE = Path(__file__).parent
+RESTART = -1  # what run returns if RimLink should start again
 
 
 class Bridge(QObject):
     changed = Signal()
     opened = Signal()
+    checked = Signal()
     streamed = Signal("QVariantMap")
     received = Signal(str, str)  # crosses from the MQTT thread to Qt's
 
-    def __init__(self, pages):
+    def __init__(self, pages, start_error=""):
         super().__init__()
         self.pages = pages
+        self._start_error = start_error
+        self._look, self._checks = next((page.checks for page in pages.pages if page.checks), None), {}
         self._state = pages.initial()
         self.bus = None
         self._current = 0
+        self._updater = Updater(self)
         self.received.connect(self.apply)
+        self.check()
 
     @Property("QVariantMap", notify=changed)
     def state(self):
         return self._state
+
+    @Property("QVariantMap", notify=checked)
+    def checks(self):
+        return self._checks
+
+    @Property(QObject, constant=True)
+    def updater(self):
+        return self._updater
+
+    @Slot()
+    def check(self):
+        found = self._look(self._start_error) if self._look else {}
+        if found != self._checks:
+            self._checks = found
+            self.checked.emit()
+
+    @Slot()
+    def openChecks(self):
+        self.open(next(index for index, page in enumerate(self.pages.pages) if page.checks))
+
+    def open_checks_if_needed(self):
+        if not self._checks.get("ready", True):
+            self.openChecks()
 
     @Property("QStringList", constant=True)
     def titles(self):
@@ -105,19 +135,25 @@ def load(app, bridge):
     return engine
 
 
-def run(port, pages):
+def run(port, pages, start_error="", simulated=False):
+    """With a start_error there is no service to connect to."""
     # Qt from pip has no KDE theme, but the desktop portal opens the file dialog of any desktop
     os.environ.setdefault("QT_QPA_PLATFORMTHEME", "xdgdesktopportal")
     app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
     app.setApplicationName("RimLink")
-    app.setDesktopFileName("rimlink")
+    app.setDesktopFileName("io.github.ex0danify.RimLink")
     app.setWindowIcon(QIcon(str(HERE / "icon.svg")))
     QQuickStyle.setStyle("Basic")
-    bridge = Bridge(pages)
+    bridge = Bridge(pages, start_error)
+    if start_error or not simulated:
+        bridge.open_checks_if_needed()
     engine = load(app, bridge)
+    bridge.updater.restart.connect(lambda: app.exit(RESTART))
+    bridge.updater.check()
     topics = (*pages.topics, *pages.streams)
-    bridge.bus = Bus("sub_client", topics, bridge.received.emit, bridge.request, port)
-    bridge.bus.start()
+    if not start_error:
+        bridge.bus = Bus("sub_client", topics, bridge.received.emit, bridge.request, port)
+        bridge.bus.start()
     signal.signal(signal.SIGINT, lambda *_: app.quit())
     wake = QTimer()  # gives Python a chance to see Ctrl+C
     wake.start(200)
@@ -125,5 +161,7 @@ def run(port, pages):
     try:
         return app.exec()
     finally:
-        bridge.bus.stop()
+        bridge.updater.wait()
+        if bridge.bus:
+            bridge.bus.stop()
         del engine

@@ -7,8 +7,9 @@ from pathlib import Path
 from .... import __version__
 from ....core import hid
 from ....core.files import local_folder
+from ....core.paths import config_dir
 from ..protocol import rims, sysreport, torque, tuning
-from ..sdk.backup import Backups, default_folder
+from ..sdk.backup import Backups
 from ..sdk.controls import ButtonNames, keys_of, kind_of
 from ..sdk.inputs import HAT_CENTRED, RimInputs
 from ..sdk.tuning import TuningMenu
@@ -114,8 +115,7 @@ class Service:
         """`send(key, report)` must not block. Without it the service is read-only."""
         self._publish = publish
         self._send_report = send
-        self._folder = folder or default_folder()
-        self._names_folder = (Path(folder) if folder else default_folder().parent) / "buttons"
+        self._folder = Path(folder) if folder else config_dir()
         self._names = None
         self._names_failed = False
         self._export = NO_EXPORT
@@ -168,7 +168,7 @@ class Service:
         name = ("virtual-" if info.virtual else "") + system.base_type_name.lower()
         key = (name, system.base_fw)
         if key not in self._backups:
-            self._backups[key] = Backups(self._folder, *key)
+            self._backups[key] = Backups(self._folder / "backups", *key)
         self.base.tuning.identify(menu, base_type, self._backups[key])
 
     def write_failed(self, key):
@@ -270,7 +270,7 @@ class Service:
         if rim.id <= 1:
             return None
         if not self._names or self._names.code != rim.code:
-            self._names = ButtonNames(self._names_folder, rim.code, self.base.device.info.virtual)
+            self._names = ButtonNames(self._folder / "buttons", rim.code, self.base.device.info.virtual)
             self._names_failed = False
             self._export = NO_EXPORT
         return self._names

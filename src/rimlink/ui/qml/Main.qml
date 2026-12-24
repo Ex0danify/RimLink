@@ -15,6 +15,7 @@ Window {
     visible: true
     title: "RimLink"
     color: "#12151b"
+    onClosing: close => { close.accepted = !bridge.updater.isBusy }
 
     RowLayout {
         anchors.fill: parent
@@ -29,6 +30,7 @@ Window {
                 anchors.fill: parent
                 anchors.margins: 16
                 spacing: 16
+                enabled: !(bridge?.updater.locksPages ?? false)
 
                 Text { text: "RimLink"; color: "white"; font.pixelSize: 22; font.bold: true }
                 Repeater {
@@ -43,6 +45,15 @@ Window {
                         onClicked: bridge.open(index)
                     }
                 }
+            }
+            Choice {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 16
+                visible: bridge?.updater.state === "available"
+                label: qsTrId("updateHint")
+                onClicked: bridge.openChecks()
             }
         }
 

@@ -14,7 +14,7 @@ dependencies = ["dpkt>=1.9.8,<2", "paho-mqtt>=2,<3", "PyYAML>=6,<7", "rich>=13"]
 
 [project.optional-dependencies]
 test = ["pytest"]
-ui = ["PySide6>=6.8"]
+ui = ["PySide6-Essentials>=6.8"]
 
 [project.scripts]
 rimlink = "rimlink.cli:main"
@@ -24,6 +24,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "rimlink.backends.fanatec.capture" = ["sessions.json"]
+"rimlink.backends.fanatec" = ["70-rimlink.rules"]
 "rimlink.backends.fanatec.protocol" = ["rims.json"]
 "rimlink.backends.fanatec.sdk" = ["buttons/*.json"]
 "rimlink.backends.fanatec.ui" = ["qml/*.qml", "i18n/*.ts", "i18n/*.qm"]

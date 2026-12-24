@@ -1,0 +1,2 @@
+# Lets the logged-in user talk to Fanatec devices. The number has to stay below 73.
+SUBSYSTEM=="hidraw", SUBSYSTEMS=="usb", ATTRS{idVendor}=="0eb7", TAG+="uaccess"

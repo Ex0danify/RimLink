@@ -10,6 +10,8 @@ class Page:
     source: Path  # QML file
     opened: tuple[str, dict]  # topic and message sent when it opens
     needs_device: bool = True  # hidden while no device is connected
+    # looks at the system and returns at least "ready". Gets the reason if the service did not start
+    checks: Callable[[str], dict] | None = None
 
 
 @dataclass(frozen=True)

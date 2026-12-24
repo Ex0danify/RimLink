@@ -1,15 +1,9 @@
 """Backups of the tuning menu, and the bases the user allowed to change."""
 import json
-import os
 import time
 from pathlib import Path
 
 from ..protocol import tuning
-
-
-def default_folder():
-    state = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
-    return Path(state) / "rimlink" / "tuning"
 
 
 class Backups:
