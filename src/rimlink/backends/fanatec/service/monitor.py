@@ -1,9 +1,8 @@
 """Shows the device traffic on the monitor page and saves it."""
 import time
 from collections import deque
-from pathlib import Path
-from urllib.parse import unquote, urlsplit
 
+from ....core.files import local_folder
 from ....core.traffic import LIMIT, Traffic
 from ..protocol import sysreport, tuning
 from . import models
@@ -79,10 +78,7 @@ class Monitor:
         self._latest_input = None
 
     def save(self, folder_url):
-        url = urlsplit(folder_url)
-        if url.scheme != "file":
-            raise ValueError("not a local folder")
-        folder = Path(unquote(url.path))
+        folder = local_folder(folder_url)
         try:
             self._status = {"Saved": str(self.traffic.save(folder)), "Folder": folder.as_uri(), "Error": ""}
         except OSError as error:

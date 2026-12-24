@@ -1,10 +1,10 @@
 """Keeps the latest device traffic in memory, so it can be saved after something happened."""
 import time
 from collections import deque
-from pathlib import Path
 
 from .bundle import Bundle
 from .devicelog import device_entry, manifest, report_row
+from .files import save_new
 
 LIMIT = 5000
 BACKGROUND_LIMIT = 2000
@@ -33,10 +33,4 @@ class Traffic:
         rows = sorted((*self.rows, *self._background), key=lambda row: row["t"])
         bundle = Bundle(manifest(self._devices, dropped_reports=self._dropped), hid=rows)
         name = time.strftime("rimlink-log-%Y%m%d-%H%M%S")
-        path, number = Path(folder) / (name + ".zip"), 1
-        while True:
-            try:
-                return bundle.save(path, overwrite=False)
-            except FileExistsError:
-                number += 1
-                path = Path(folder) / ("%s-%d.zip" % (name, number))
+        return save_new(folder, name, ".zip", lambda path: bundle.save(path, overwrite=False))

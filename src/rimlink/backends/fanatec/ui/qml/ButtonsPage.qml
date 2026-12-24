@@ -1,5 +1,7 @@
+import QtCore
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import RimLink.Controls
 
@@ -9,6 +11,7 @@ RowLayout {
     readonly property var controls: now.controls
     readonly property var chosen: controls.find(control => control.key === chosenKey)
     property string chosenKey: ""
+    readonly property int named: controls.filter(control => control.label || kinds[control.kind]).length
     property real placeX: -1
     property real placeY: -1
 
@@ -47,6 +50,11 @@ RowLayout {
         bridge.act("ControlName", { Key: chosenKey, Label: name.text,
                                     X: isPlaced ? placeX : null, Y: isPlaced ? placeY : null })
         chosenKey = ""
+    }
+
+    FolderDialog {
+        id: folders
+        onAccepted: bridge.act("ControlsExport", { Folder: String(selectedFolder) })
     }
 
     Card {
@@ -166,9 +174,30 @@ RowLayout {
                         }
                     }
                 }
-                Choice {
-                    label: qsTrId("startOver")
-                    onClicked: bridge.act("ControlsClear", {})
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Choice {
+                        label: qsTrId("startOver")
+                        onClicked: bridge.act("ControlsClear", {})
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignRight
+                        color: "#8b93a7"
+                        text: page.now.canName && page.controls.length
+                              ? qsTrId("namedCount").arg(page.named).arg(page.controls.length) : ""
+                    }
+                    Choice {
+                        visible: page.now.canName
+                        enabled: page.controls.length > 0
+                        label: qsTrId("exportNames")
+                        onClicked: {
+                            folders.currentFolder = page.now.exportFolder
+                                    || StandardPaths.writableLocation(StandardPaths.DownloadLocation)
+                            folders.open()
+                        }
+                    }
                 }
             }
         }
@@ -248,13 +277,25 @@ RowLayout {
             }
         }
 
-        Text {
-            visible: page.now.namesFailed || page.now.namesFile !== ""
+        RowLayout {
+            visible: message.text !== ""
             Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            textFormat: Text.PlainText
-            color: page.now.namesFailed ? "#ff7a7a" : "#8b93a7"
-            text: page.now.namesFailed ? qsTrId("namesFailed") : qsTrId("namesSaved").arg(page.now.namesFile)
+            spacing: 12
+            Text {
+                id: message
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                color: page.now.namesFailed || page.now.exportError ? "#ff7a7a" : "#c6ccda"
+                text: page.now.namesFailed ? qsTrId("namesFailed")
+                      : page.now.exportError ? qsTrId("saveFailed").arg(page.now.exportError)
+                      : page.now.namesExported ? qsTrId("namesExported").arg(page.now.namesExported) : ""
+            }
+            Choice {
+                visible: page.now.namesExported !== ""
+                label: qsTrId("openFolder")
+                onClicked: Qt.openUrlExternally(page.now.exportFolder)
+            }
         }
     }
 }

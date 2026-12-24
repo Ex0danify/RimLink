@@ -34,7 +34,10 @@
     <message id="cancel"><source></source><translation>Cancel</translation></message>
     <message id="forgetName"><source></source><translation>Remove name</translation></message>
     <message id="namesFailed"><source></source><translation>The name could not be saved.</translation></message>
-    <message id="namesSaved"><source></source><translation>Saved in %1. Send us this file, and everyone with this wheel gets the names.</translation></message>
+    <message id="namedCount"><source></source><translation>%1 of %2 have a name</translation></message>
+    <message id="exportNames"><source></source><translation>Export</translation></message>
+    <message id="namesExported"><source></source><translation>Saved to %1. Send us this file, and everyone with this wheel gets the names.</translation></message>
+    <message id="openFolder"><source></source><translation>Open folder</translation></message>
     <message id="currentSettings"><source></source><translation>Current settings</translation></message>
     <message id="noSettingsYet"><source></source><translation>The wheel base has not sent its settings.</translation></message>
     <message id="maxTorqueLabel"><source></source><translation>Max. torque</translation></message>

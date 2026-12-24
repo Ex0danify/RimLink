@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .... import __version__
 from ....core import hid
+from ....core.files import local_folder
 from ..protocol import rims, sysreport, torque, tuning
 from ..sdk.backup import Backups, default_folder
 from ..sdk.controls import ButtonNames, keys_of, kind_of
@@ -24,6 +25,7 @@ TUNING_PAGE = "wheelbase"
 MONITOR_PAGE = "monitor"
 ANGLE_PAGES = ("home", TUNING_PAGE)
 RANGE_EVERY = 1.0  # seconds between reads of the rotation range
+NO_EXPORT = {"Exported": "", "ExportFolder": "", "ExportError": ""}
 log = logging.getLogger(__name__)
 
 
@@ -116,6 +118,7 @@ class Service:
         self._names_folder = (Path(folder) if folder else default_folder().parent) / "buttons"
         self._names = None
         self._names_failed = False
+        self._export = NO_EXPORT
         self._backups = {}  # kept when the base is replugged
         self.page = "home"
         self.base = None
@@ -220,10 +223,10 @@ class Service:
                     self.monitor.show_inputs(bool(values["Show"]))
             except (ValueError, KeyError, TypeError, AttributeError):
                 log.warning("unusable values for %s", action)
-        elif action in ("ControlName", "ControlForget", "ControlsClear"):
+        elif action in ("ControlName", "ControlForget", "ControlsClear", "ControlsExport"):
             try:
                 self._controls_action(action, json.loads(message))
-            except (ValueError, KeyError, TypeError):
+            except (ValueError, KeyError, TypeError, AttributeError):
                 log.warning("unusable values for %s", action)
             self._publish_controls()
         else:
@@ -238,15 +241,28 @@ class Service:
         names = self._names_for_rim()
         if not names:
             return
+        if action == "ControlsExport":
+            self._export_names(names, local_folder(values["Folder"]))
+            return
         try:
             if action == "ControlName":
                 names.set(values["Key"], values["Label"], values["X"], values["Y"])
             else:
                 names.forget(values["Key"])
             self._names_failed = False
+            self._export = NO_EXPORT
         except OSError as error:
             log.warning("cannot save the button names: %s", error)
             self._names_failed = True
+
+    def _export_names(self, names, folder):
+        base = self.base
+        try:
+            path = names.export(folder, base.rim.rim.name, base.seen,
+                                module=rims.MODULES.get(base.module, "unknown"), rimlink=__version__)
+            self._export = {"Exported": str(path), "ExportFolder": folder.as_uri(), "ExportError": ""}
+        except OSError as error:
+            self._export = {**NO_EXPORT, "ExportError": error.strerror or str(error)}
 
     def _names_for_rim(self):
         """Returns None if we do not know the rim."""
@@ -256,6 +272,7 @@ class Service:
         if not self._names or self._names.code != rim.code:
             self._names = ButtonNames(self._names_folder, rim.code, self.base.device.info.virtual)
             self._names_failed = False
+            self._export = NO_EXPORT
         return self._names
 
     def _read_tuning(self):
@@ -359,5 +376,4 @@ class Service:
                     for key in dict.fromkeys((*base.seen, *entries))]
         self._send(models.CONTROLS, {
             "Controls": controls, "CanName": names is not None, "Failed": self._names_failed,
-            "Joystick": "AnalogJoystick" in caps,
-            "File": str(names.path) if names and names.is_own else ""}, force)
+            "Joystick": "AnalogJoystick" in caps, **self._export}, force)

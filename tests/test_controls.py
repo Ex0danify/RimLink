@@ -68,13 +68,13 @@ def test_kinds_depend_on_the_rim():
 def test_names_are_kept(tmp_path):
     rim = Rim(tmp_path)
     rim.press(3)
-    assert (rim.shown["CanName"], rim.shown["File"]) == (True, "")
+    assert rim.shown["CanName"] is True
     rim.act("ControlName", Key="3", Label=" PIT ", X=0.25, Y=0.5)
     assert rim.names() == {"3": ("PIT", 0.25, 0.5)}
     again = Rim(tmp_path)
     assert again.names() == {"3": ("PIT", 0.25, 0.5)}
     assert again.shown["Controls"][0]["seen"] is False
-    assert again.shown["File"].endswith("virtual-CSSWRS.json")
+    assert (tmp_path / "buttons" / "virtual-CSSWRS.json").exists()
     assert Rim(tmp_path, rim_id=0x0A).names() == {}
     again.act("ControlForget", Key="3")
     assert Rim(tmp_path).names() == {}
@@ -108,7 +108,7 @@ def test_the_own_file_replaces_the_shipped_one(tmp_path, monkeypatch):
     monkeypatch.setattr(controls, "SHIPPED", tmp_path / "shipped")
     ButtonNames(tmp_path / "shipped", "CSSWRS").set("1", "A", 0.1, 0.1)
     names = ButtonNames(tmp_path / "own", "CSSWRS")
-    assert (names.entries["1"]["label"], names.is_own) == ("A", False)
+    assert names.entries["1"]["label"] == "A"
     names.set("2", "B", None, None)
     assert set(ButtonNames(tmp_path / "own", "CSSWRS").entries) == {"1", "2"}
 
@@ -116,6 +116,40 @@ def test_the_own_file_replaces_the_shipped_one(tmp_path, monkeypatch):
 def test_shipped_names_are_usable():
     for path in controls.SHIPPED.glob("*.json"):
         assert ButtonNames(path.parent, path.stem).entries, path.name
+        body = json.loads(path.read_text(encoding="utf-8"))
+        assert (body["rim"], body.get("simulated", False)) == (path.stem, False)
+
+
+def test_the_export_can_be_shipped(tmp_path, monkeypatch):
+    out = tmp_path / "my files"
+    out.mkdir()
+    rim = Rim(tmp_path)
+    rim.press(3, 4)
+    rim.act("ControlName", Key="3", Label="PIT", X=0.25, Y=0.5)
+    rim.act("ControlsExport", Folder=out.as_uri())
+    rim.act("ControlsExport", Folder=out.as_uri())
+    name = "rimlink-buttons-ClubSport-Steering-Wheel-RS"
+    assert sorted(path.name for path in out.iterdir()) == [name + "-2.json", name + ".json"]
+    assert (rim.shown["Exported"], rim.shown["ExportFolder"]) == (str(out / (name + "-2.json")), out.as_uri())
+    text = (out / (name + ".json")).read_text(encoding="utf-8")
+    body = json.loads(text)
+    assert (body["rim"], body["module"], body["simulated"]) == ("CSSWRS", "none", True)
+    assert body["unnamed"] == ["4"]
+    assert str(tmp_path) not in text
+    monkeypatch.setattr(controls, "SHIPPED", tmp_path / "shipped")
+    (tmp_path / "shipped").mkdir()
+    (tmp_path / "shipped" / "CSSWRS.json").write_text(text, encoding="utf-8")
+    assert ButtonNames(tmp_path / "other", "CSSWRS").entries == {"3": {"label": "PIT", "x": 0.25, "y": 0.5}}
+    rim.act("ControlName", Key="4", Label="B", X=None, Y=None)
+    assert rim.shown["Exported"] == ""
+
+
+def test_a_failed_export_is_shown(tmp_path):
+    rim = Rim(tmp_path)
+    rim.act("ControlsExport", Folder=(tmp_path / "missing").as_uri())
+    assert rim.shown["ExportError"] and not rim.shown["Exported"]
+    rim.act("ControlsExport", Folder="https://example.com")
+    assert rim.shown["Exported"] == ""
 
 
 @pytest.mark.parametrize("name, raw", [

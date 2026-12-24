@@ -4,8 +4,10 @@ A control goes by the number games show for it, or by its direction on the D-pad
 import json
 import math
 import os
+import re
 from pathlib import Path
 
+from ....core.files import save_new
 from .inputs import HAT_CENTRED, THUMB, TOGGLE
 
 SHIPPED = Path(__file__).parent / "buttons"
@@ -71,10 +73,10 @@ class ButtonNames:
 
     def __init__(self, folder, code, virtual=False):
         self.code = code
+        self.is_virtual = virtual
         self.path = Path(folder) / ("%s%s.json" % ("virtual-" if virtual else "", code))
         self.entries = self._load(self.path)
-        self.is_own = self.entries is not None
-        if not self.is_own:
+        if self.entries is None:
             self.entries = self._load(SHIPPED / ("%s.json" % code)) or {}
 
     @staticmethod
@@ -91,10 +93,24 @@ class ButtonNames:
     def forget(self, key):
         self._save({k: entry for k, entry in self.entries.items() if k != key})
 
+    def export(self, folder, rim_name, seen, **about):
+        """Writes a file to send in and returns its path. It can go into the shipped folder as it is."""
+        unnamed = [key for key in seen if not self.entries.get(key, {}).get("label")]
+        body = {"rim": self.code, "name": rim_name, "simulated": self.is_virtual, **about,
+                "controls": self.entries, "unnamed": unnamed}
+        text = json.dumps(body, indent=2, ensure_ascii=False)
+
+        def write(path):
+            with open(path, "x", encoding="utf-8") as f:
+                f.write(text)
+
+        name = re.sub(r"[^A-Za-z0-9.]+", "-", rim_name).strip("-")
+        return save_new(folder, "rimlink-buttons-" + name, ".json", write)
+
     def _save(self, entries):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         fresh = self.path.with_suffix(".new")
         fresh.write_text(json.dumps({"rim": self.code, "controls": entries}, indent=2, ensure_ascii=False),
                          encoding="utf-8")
         os.replace(fresh, self.path)
-        self.entries, self.is_own = entries, True
+        self.entries = entries

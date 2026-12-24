@@ -6,8 +6,8 @@ from ..service import models
 NO_TUNING = {"readOnly": True, "settings": {}, "setup": -1, "standard": False, "torque": 0,
              "highTorque": False, "tuningBlocked": "", "tuningLocked": "", "tuningError": "",
              "hasBackup": False}
-NO_CONTROLS = {"controls": [], "canName": False, "namesFailed": False, "namesFile": "", "hasJoystick": False,
-               "joystick": []}
+NO_CONTROLS = {"controls": [], "canName": False, "namesFailed": False, "hasJoystick": False, "joystick": [],
+               "namesExported": "", "exportFolder": "", "exportError": ""}
 
 
 def initial():
@@ -35,8 +35,9 @@ def apply(state, topic, body):
             state.update({**NO_TUNING, **NO_CONTROLS}, rimName="", hasAngle=False)
     elif topic == models.CONTROLS:
         state.update(controls=body.get("Controls") or [], canName=bool(body.get("CanName")),
-                     namesFailed=bool(body.get("Failed")), namesFile=body.get("File") or "",
-                     hasJoystick=bool(body.get("Joystick")))
+                     namesFailed=bool(body.get("Failed")), hasJoystick=bool(body.get("Joystick")),
+                     namesExported=body.get("Exported") or "", exportFolder=body.get("ExportFolder") or "",
+                     exportError=body.get("ExportError") or "")
     elif topic == models.TUNING:
         _apply_tuning(state, body)
     elif topic == models.MONITOR_STATUS:
