@@ -18,9 +18,10 @@ log = logging.getLogger(__name__)
 
 
 class Runner:
-    def __init__(self, port, simulate=False, record=None, folder=None):
+    def __init__(self, port, simulate=False, record=None, folder=None, sim_base=None):
         self.events = queue.Queue()
         self.simulate = simulate
+        self.sim_base = sim_base
         self.recorder = DeviceLog(record) if record else None
         self.bus = Bus("pub_client", [models.IN_TOPIC], self._received,
                        lambda: self.events.put(("connected",)), port,
@@ -116,7 +117,7 @@ class Runner:
 
     def _scan(self):
         if self.simulate:
-            found = [] if self._open else [sim.SimTransport(sim.SimBase(), demo=True)]
+            found = [] if self._open else [sim.SimTransport(self.sim_base or sim.SimBase(), demo=True)]
         else:
             found = self._open_new()
         for device in filter(None, found):

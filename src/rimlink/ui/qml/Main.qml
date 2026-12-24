@@ -76,6 +76,11 @@ Window {
             }
 
             Text {
+                visible: window.now.serviceOnline && !window.now.connected && !window.now.noPermission
+                text: qsTrId("connectHint")
+                color: "#8b93a7"
+            }
+            Text {
                 visible: !window.now.serviceOnline
                 text: qsTrId("serviceOffline")
                 color: "#ffb454"

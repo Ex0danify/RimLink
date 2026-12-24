@@ -26,6 +26,10 @@ def parser():
     sub.add_parser("virtual", help="Linux, root: create a virtual base as a hidraw device")
     run = sub.add_parser("run", help="Linux: start the service and the window")
     run.add_argument("--sim", action="store_true", help="use the built-in virtual base")
+    run.add_argument("--base", choices=("csl-dd", "clubsport-dd", "clubsport-dd+"),
+                     help="with --sim: the wheel base to simulate")
+    run.add_argument("--rim", metavar="NAME", help="with --sim: the steering wheel, e.g. \"formula v2\", "
+                                                   "or \"list\" to see all")
     run.add_argument("--record", metavar="DIR", help="write a device log bundle to this folder")
     run.add_argument("--port", type=int, default=1883, help="port of the private broker")
     run.add_argument("--no-ui", action="store_true", help="service only, stop with Ctrl+C")
@@ -99,6 +103,28 @@ def drain(number, dev, decoder, log):
     return True
 
 
+def simulated(args):
+    """Returns the virtual base, or None after telling what went wrong."""
+    from rimlink.backends.fanatec import sim
+    from rimlink.backends.fanatec.protocol import rims
+    from rimlink.backends.fanatec.protocol.devices import BaseType
+
+    bases = {"csl-dd": BaseType.CSLDD, "clubsport-dd": BaseType.CSDD, "clubsport-dd+": BaseType.CSDDPLUS}
+    choice = {}
+    if args.base:
+        choice["base_type"] = bases[args.base]
+    if args.rim:
+        found = rims.search("" if args.rim == "list" else args.rim)
+        if len(found) != 1 or args.rim == "list":
+            if args.rim != "list":
+                print("%s steering wheel is called that. Choose one of these:"
+                      % ("More than one" if found else "No"), file=sys.stderr)
+            print("\n".join(sorted(found or rims.search(""))))
+            return None
+        choice["rim_id"] = next(iter(found.values()))
+    return sim.SimBase(**choice)
+
+
 def monitor(args):
     import time
 
@@ -152,6 +178,12 @@ def run_app(args):
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         print("run RimLink as your own user, not with sudo", file=sys.stderr)
         return 1
+    if (args.base or args.rim) and not args.sim:
+        print("--base and --rim only work together with --sim", file=sys.stderr)
+        return 1
+    sim_base = simulated(args) if args.sim else None
+    if args.sim and not sim_base:
+        return 0 if args.rim == "list" else 1
 
     from rimlink.backends.fanatec.service.runner import Runner
     from rimlink.backends.fanatec.ui import PAGES
@@ -170,7 +202,7 @@ def run_app(args):
     except BrokerError as error:
         print(error, file=sys.stderr)
         return 1
-    runner = Runner(args.port, simulate=args.sim, record=args.record)
+    runner = Runner(args.port, simulate=args.sim, record=args.record, sim_base=sim_base)
     status = 0
     try:
         runner.start()

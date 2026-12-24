@@ -4,6 +4,7 @@
 <context>
     <name></name>
     <message id="noDevice"><source></source><translation>No device found</translation></message>
+    <message id="connectHint"><source></source><translation>Connect the wheel base with USB and switch it on.</translation></message>
     <message id="noPermission"><source></source><translation>No permission to read the device</translation></message>
     <message id="noSteering"><source></source><translation>No steering wheel detected</translation></message>
     <message id="firmwareVersion"><source></source><translation>Firmware %1</translation></message>

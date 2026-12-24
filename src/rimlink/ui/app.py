@@ -1,5 +1,6 @@
 """Starts the window and feeds it from MQTT."""
 import json
+import os
 import signal
 import sys
 from pathlib import Path
@@ -105,6 +106,8 @@ def load(app, bridge):
 
 
 def run(port, pages):
+    # Qt from pip has no KDE theme, but the desktop portal opens the file dialog of any desktop
+    os.environ.setdefault("QT_QPA_PLATFORMTHEME", "xdgdesktopportal")
     app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
     app.setApplicationName("RimLink")
     app.setDesktopFileName("rimlink")

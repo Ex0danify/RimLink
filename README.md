@@ -35,6 +35,15 @@ To try it you need Python 3.12 or newer and Mosquitto from your distribution.
     rimlink run          # with a wheel base
     rimlink run --sim    # with a virtual one
 
+The virtual one can pretend to be other hardware, for example
+
+    rimlink run --sim --base csl-dd --rim "formula v2"
+    rimlink run --sim --rim list    # all steering wheels
+
+The buttons page shows what you press. You can name each button and click its place on the wheel.
+Press Export to save the names of your steering wheel as a file. If you send it to us, everyone with
+the same one gets them.
+
 The monitor page shows what RimLink sends to the wheel base and what it answers. If something goes
 wrong, open it and press Save to get a file you can attach to a bug report.
 

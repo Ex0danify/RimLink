@@ -16,12 +16,12 @@ UIS = {"rimlink_en.qm": PACKAGE / "ui", "fanatec_en.qm": Path(state.__file__).pa
 def test_state_follows_the_messages():
     now = state.initial()
     state.apply(now, models.DEVICE_INFO, {"IsConnected": True, "Name": "DD+ Wheel Base"})
-    state.apply(now, models.CHANGE, {"suv": True, "swt": 17})
-    state.apply(now, models.BUTTONS, {"Buttons": [{"buttonIndex": 3}]})
-    assert (now["connected"], now["rimName"], now["suv"], now["lit"]) == (
-        True, "ClubSport Steering Wheel RS", True, [3])
+    state.apply(now, models.CHANGE, {"swt": 17})
+    state.apply(now, models.CONTROLS, {"Controls": [{"key": "3"}], "CanName": True})
+    assert (now["connected"], now["rimName"], now["canName"], now["controls"]) == (
+        True, "ClubSport Steering Wheel RS", True, [{"key": "3"}])
     state.apply(now, models.DEVICE_INFO, {"IsConnected": False})
-    assert (now["rimName"], now["lit"]) == ("", [])
+    assert (now["rimName"], now["controls"]) == ("", [])
     state.apply(now, models.HEALTH, {"Status": "offline"})
     assert now == state.initial()
 
@@ -42,16 +42,6 @@ def test_the_demo_turns_what_the_rim_has_and_reaches_full_lock():
     assert not set(sim.ROTARY_BUTTONS) & seen
     assert (low, high) == (0, 0xFFFF)
     assert set(sim.ROTARY_BUTTONS) <= play(0x1C)[0]  # Formula V3 has switches
-
-
-def test_only_rotaries_the_rim_has_are_shown():
-    now = state.initial()
-    state.apply(now, models.PARTS, {"Rim": 17, "Dial": True, "Switches": False})
-    assert (now["hasDial"], now["rotaries"]) == (True, [])
-    state.apply(now, models.MPS, {"r2lv": True, "r3lv": False})
-    assert now["rotaries"] == [2]
-    state.apply(now, models.PARTS, {"Rim": 24, "Dial": True, "Switches": True})
-    assert now["rotaries"] == [1, 2, 3]
 
 
 @pytest.mark.parametrize("part", ["core", "ui"])
@@ -170,8 +160,14 @@ def test_window_loads_without_warnings():
         bridge.apply(models.JOYSTICK, json.dumps({"001": False, "205": True}))
         bridge.apply(models.ANGLE, json.dumps({"a": -90, "ma": 540}))
         app.processEvents()
-        bridge.open(1)
-        app.processEvents()
+        named = {"key": "3", "kind": "button", "on": True, "seen": True, "label": "B", "x": 0.4, "y": 0.4}
+        plain = {**named, "key": "up", "kind": "dpadUp", "label": "", "x": None, "y": None}
+        for index in range(1, len(PAGES.pages)):
+            bridge.open(index)
+            for controls in ([named, plain], [plain]):
+                body = {"Controls": controls, "CanName": True, "Joystick": True}
+                bridge.apply(models.CONTROLS, json.dumps(body))
+                app.processEvents()
         assert bridge.state["joystick"] == ["205"]
         del engine
     finally:
