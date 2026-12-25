@@ -81,7 +81,8 @@ def rev_leds(rev_leds):
     if layout:
         body.update(Steps=layout.steps, Lamps=layout.lamps, Choices=layout.choices,
                     HasBrightness=layout.has_brightness, FixedColours=layout.fixed_colours,
-                    Settings=rev_leds.store.settings)
+                    Settings=rev_leds.store.settings, Gear=rev_leds.driving.gear,
+                    InPits=rev_leds.driving.in_pits, Limiter=rev_leds.driving.limiter)
     return body
 
 

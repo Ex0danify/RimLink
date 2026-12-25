@@ -1,6 +1,7 @@
 """What the pages show, built from the service's messages. No Qt in here."""
 from ..protocol import leds, rims
 from ..protocol.tuning import SETTINGS
+from ..sdk.leds import GEARS, INTERVALS
 from ..service import models
 
 NO_TUNING = {"readOnly": True, "settings": {}, "setup": -1, "standard": False, "torque": 0,
@@ -9,7 +10,8 @@ NO_TUNING = {"readOnly": True, "settings": {}, "setup": -1, "standard": False, "
 NO_CONTROLS = {"controls": [], "canName": False, "namesFailed": False, "hasJoystick": False, "joystick": [],
                "namesExported": "", "exportFolder": "", "exportError": ""}
 NO_LEDS = {"leds": {"steps": 0, "lamps": 0, "choices": 0, "hasBrightness": False, "fixed": [], "shown": [],
-                    "testing": False, "blocked": "", "error": "", "settings": {}}}
+                    "testing": False, "blocked": "", "error": "", "settings": {}, "gear": "N",
+                    "inPits": False, "limiter": False}}
 PALETTE = ["#%02x%02x%02x" % colour for colour in leds.PALETTE]
 
 
@@ -17,7 +19,8 @@ def initial():
     return {"serviceOnline": False, "connected": False, "baseName": "", "firmware": "", "rimName": "",
             "hasAngle": False, "angle": 0, "maxAngle": 0, "noPermission": False,
             "monitorSaved": "", "monitorFolder": "", "monitorError": "",
-            "palette": PALETTE, **NO_TUNING, **NO_CONTROLS, **NO_LEDS}
+            "palette": PALETTE, "intervals": list(INTERVALS), "gears": list(GEARS),
+             **NO_TUNING, **NO_CONTROLS, **NO_LEDS}
 
 
 def apply(state, topic, body):
@@ -47,7 +50,9 @@ def apply(state, topic, body):
             "choices": body.get("Choices") or 0, "hasBrightness": bool(body.get("HasBrightness")),
             "fixed": body.get("FixedColours") or [], "shown": body.get("Shown") or [],
             "testing": bool(body.get("Testing")), "blocked": body.get("Blocked") or "",
-            "error": body.get("Error") or "", "settings": body.get("Settings") or {}}
+            "error": body.get("Error") or "", "settings": body.get("Settings") or {},
+            "gear": body.get("Gear") or "N", "inPits": bool(body.get("InPits")),
+            "limiter": bool(body.get("Limiter"))}
     elif topic == models.TUNING:
         _apply_tuning(state, body)
     elif topic == models.MONITOR_STATUS:

@@ -5,7 +5,7 @@ import pytest
 
 from rimlink.backends.fanatec import sim
 from rimlink.backends.fanatec.protocol import denylist, leds, rims, tuning
-from rimlink.backends.fanatec.sdk.leds import LedStore, changed, colours_at, defaults
+from rimlink.backends.fanatec.sdk.leds import Driving, LedStore, changed, colours_at, defaults
 from rimlink.backends.fanatec.service import models
 from rimlink.backends.fanatec.service.runner import Runner
 from rimlink.backends.fanatec.service.service import Service
@@ -52,8 +52,11 @@ class Wheel:
     def act(self, action, **values):
         self.service.message(json.dumps({"Action": action, "Message": json.dumps(values)}))
 
-    def change(self, name, value, light=None):
-        self.act("RevLedsChange", Name=name, Value=value, Light=light)
+    def change(self, name, value, light=None, **gear):
+        self.act("RevLedsChange", Name=name, Value=value, Light=light, **gear)
+
+    def values(self, gear="standard", mode="percent"):
+        return self.state["Settings"]["gears"][gear][mode]
 
     def lights(self):
         """The LED commands since the last call."""
@@ -110,45 +113,107 @@ def test_tuning_commands_are_not_led_commands():
     assert not any(leds.is_command(report) for report in (*tuning.DESCRIBE, tuning.REQUEST, b""))
 
 
+def lit_at(layout, settings, now=0, **driving):
+    return colours_at(layout, settings, Driving(**driving), now)
+
+
 def test_lights_come_on_above_their_threshold():
     layout = layout_of(RS)
     settings = defaults(layout)
-    assert colours_at(layout, settings, 80, 0) == [0] * 9
-    assert colours_at(layout, settings, 87, 0) == [4, 4, 4, 1, 0, 0, 0, 0, 0]
+    assert lit_at(layout, settings, revs=80) == [0] * 9
+    assert lit_at(layout, settings, revs=87) == [4, 4, 4, 1, 0, 0, 0, 0, 0]
     settings = changed(layout, settings, "colours", 0, 1)
-    assert colours_at(layout, settings, 87, 0) == [4, 0, 4, 1, 0, 0, 0, 0, 0]
-    assert colours_at(layout, {**settings, "enabled": 0}, 100, 0) == [0] * 9
+    assert lit_at(layout, settings, revs=87) == [4, 0, 4, 1, 0, 0, 0, 0, 0]
+    assert lit_at(layout, {**settings, "enabled": 0}, revs=100, in_pits=True) == [0] * 9
 
 
 def test_flash_blinks_with_its_interval():
     layout = layout_of(RS)
     settings = defaults(layout)
-    lit = [any(colours_at(layout, settings, 100, now)) for now in (12.0, 12.05, 12.125, 12.175, 12.225)]
+    lit = [any(lit_at(layout, settings, now, revs=100)) for now in (12.0, 12.05, 12.125, 12.175, 12.225)]
     assert lit == [True, True, False, False, True]
-    steady = {**settings, "flashInterval": 0}
-    assert all(any(colours_at(layout, steady, 100, now / 100)) for now in range(100))
-    off = {**settings, "flash": 0}
-    assert all(all(colours_at(layout, off, 100, now / 100)) for now in range(100))
+    steady = changed(layout, settings, "flashInterval", 0)
+    assert all(any(lit_at(layout, steady, now / 100, revs=100)) for now in range(100))
+    off = changed(layout, settings, "flash", 0)
+    assert all(all(lit_at(layout, off, now / 100, revs=100)) for now in range(100))
 
 
 def test_a_single_light_shows_the_highest_stage():
     layout = layout_of(P1)
     settings = defaults(layout)
-    assert [colours_at(layout, settings, revs, 0) for revs in (50, 81, 87, 93)] == [[0], [4], [1], [3]]
+    assert [lit_at(layout, settings, revs=revs) for revs in (50, 81, 87, 93)] == [[0], [4], [1], [3]]
+
+
+def test_percent_and_rpm_keep_their_own_values():
+    layout = layout_of(RS)
+    settings = changed(layout, defaults(layout), "thresholds", 30, 0)
+    settings = changed(layout, settings, "inRpm", 1)
+    assert lit_at(layout, settings, revs=6900) == [4, 4, 0, 0, 0, 0, 0, 0, 0]
+    assert all(lit_at(layout, settings, revs=8201))
+    settings = changed(layout, settings, "thresholds", 7000, 0)
+    assert lit_at(layout, settings, revs=6900) == [0, 4, 0, 0, 0, 0, 0, 0, 0]
+    settings = changed(layout, settings, "inRpm", 0)
+    assert lit_at(layout, settings, revs=31) == [4, 0, 0, 0, 0, 0, 0, 0, 0]
+
+
+def test_a_gear_uses_the_standard_values_until_it_has_its_own():
+    layout = layout_of(RS)
+    settings = changed(layout, defaults(layout), "perGear", 1)
+    settings = changed(layout, settings, "thresholds", 20, 0, gear="3")
+    settings = changed(layout, settings, "thresholds", 50, 0)
+    first = [lit_at(layout, settings, revs=revs, gear=gear)[0]
+             for gear, revs in (("3", 21), ("2", 21), ("2", 51), ("R", 51))]
+    assert first == [4, 0, 4, 4]
+    settings = changed(layout, settings, "perGear", 0)
+    assert lit_at(layout, settings, revs=21, gear="3")[0] == 0
+
+
+@pytest.mark.parametrize("in_pits, limiter, off, expected", [
+    (True, False, None, [1, 1, 0, 0, 0, 0, 0, 1, 1]), (False, True, None, [0, 3, 0, 0, 0, 0, 0, 3, 3]),
+    (True, True, None, [1, 3, 0, 0, 0, 0, 0, 3, 3]), (True, True, "pitLane", [0, 3, 0, 0, 0, 0, 0, 3, 3]),
+    (True, True, "pitLimiter", [1, 1, 0, 0, 0, 0, 0, 1, 1])])
+def test_the_pit_lights(in_pits, limiter, off, expected):
+    layout = layout_of(FORMULA_V3)
+    settings = changed(layout, defaults(layout), "pitLimiterColours", 0, 0)
+    if off:
+        settings = changed(layout, settings, off, 0)
+    assert lit_at(layout, settings, revs=100, in_pits=in_pits, limiter=limiter) == expected
+
+
+def test_the_pit_lights_blink_on_their_own():
+    layout = layout_of(RS)
+    settings = changed(layout, defaults(layout), "pitLaneInterval", 500)
+    assert any(lit_at(layout, settings, 12.2, in_pits=True))
+    assert not any(lit_at(layout, settings, 12.3, in_pits=True))
+    assert any(lit_at(layout, settings, 12.3, in_pits=True, limiter=True))
+
+
+@pytest.mark.parametrize("raw, expected", [(GT, [4, 0, 3]), (P1, [1])])
+def test_pit_lights_fit_wheels_with_fewer_lights(raw, expected):
+    layout = layout_of(raw)
+    assert lit_at(layout, defaults(layout), in_pits=True) == expected
 
 
 @pytest.mark.parametrize("name, value, light", [
     ("thresholds", 101, 0), ("thresholds", -1, 0), ("thresholds", 50, 9), ("thresholds", 50, None),
-    ("flashInterval", 1001, None), ("allowed", 1, None), ("brightness", True, None)])
+    ("flashInterval", 130, None), ("pitLaneInterval", 1001, None), ("rpmLow", 20000, None),
+    ("inRpm", 2, None), ("rpmHigh", 1000, None), ("allowed", 1, None), ("brightness", True, None)])
 def test_unusable_values_are_refused(name, value, light):
     layout = layout_of(RS)
     with pytest.raises(ValueError):
         changed(layout, defaults(layout), name, value, light)
 
 
+def test_an_unknown_gear_is_refused():
+    layout = layout_of(RS)
+    with pytest.raises(ValueError):
+        changed(layout, defaults(layout), "thresholds", 50, 0, gear="9")
+
+
 def test_fixed_lights_keep_their_colour():
     layout = layout_of(RS)
-    assert changed(layout, defaults(layout), "colours", 2, 8)["colours"][8] == leds.BLUE
+    settings = changed(layout, defaults(layout), "colours", 2, 8)
+    assert settings["gears"]["standard"]["percent"]["colours"][8] == leds.BLUE
 
 
 def test_the_lamp_test_sends_what_the_original_sends(wheel):
@@ -173,6 +238,29 @@ def test_fake_revs_follow_the_settings_and_send_changes_only(wheel):
     wheel.run(0.5)
     assert wheel.lights() == [pattern("0100")]
     assert wheel.state["Shown"] == [4, 0, 0, 0, 0, 0, 0, 0, 0]
+
+
+def test_fake_gear_and_pits_show_on_the_wheel(wheel):
+    wheel.change("perGear", 1)
+    wheel.change("thresholds", 20, 0, Gear="3")
+    wheel.act("RevLedsTry", Gear="3")
+    assert wheel.lights() == []
+    wheel.act("RevLedsTry", Revs=30)
+    wheel.act("RevLedsTry", Gear="2")
+    wheel.act("RevLedsTry", InPits=True)
+    wheel.act("RevLedsTry", Revs=0)
+    wheel.act("RevLedsTry", InPits=False)
+    assert wheel.lights() == [pattern(bits) for bits in ("0100", "0000", "0183", "0000")]
+    wheel.act("RevLedsTry", Gear="9")
+    assert wheel.state["Gear"] == "2"
+
+
+def test_switching_the_unit_ends_the_fake_revs(wheel):
+    wheel.act("RevLedsTry", Revs=90)
+    wheel.change("inRpm", 1)
+    wheel.act("RevLedsTry", Revs=6600)
+    wheel.change("inRpm", 0)
+    assert wheel.lights() == [pattern(bits) for bits in ("01f0", "0000", "0100", "0000")]
 
 
 @pytest.mark.parametrize("leave", [
@@ -213,14 +301,23 @@ def test_settings_are_kept_for_each_wheel(tmp_path):
     wheel = Wheel(tmp_path)
     wheel.change("thresholds", 29, 0)
     wheel.change("flashInterval", 125)
-    assert Wheel(tmp_path, rim=0x13).state["Settings"]["thresholds"][0] == 80
-    settings = Wheel(tmp_path).state["Settings"]
-    assert (settings["thresholds"][0], settings["flashInterval"]) == (29, 125)
+    assert Wheel(tmp_path, rim=0x13).values()["thresholds"][0] == 80
+    values = Wheel(tmp_path).values()
+    assert (values["thresholds"][0], values["flashInterval"]) == (29, 125)
+    wheel.change("inRpm", 1)
+    wheel.change("rpmHigh", 9000)
+    wheel.change("rpmLow", 5000)
+    wheel.change("perGear", 1)
+    wheel.change("thresholds", 7000, 0, Gear="R")
+    wheel.change("pitLaneInterval", 333)
+    assert Wheel(tmp_path).state["Settings"] == wheel.state["Settings"]
+    assert Wheel(tmp_path).values("R", "rpm")["thresholds"][0] == 7000
     wheel.act("RevLedsReset")
     assert Wheel(tmp_path).state["Settings"] == defaults(layout_of(RS))
 
 
-@pytest.mark.parametrize("text", ["", "[]", '{"settings": {"thresholds": [500]}}', '{"settings": 3}'])
+@pytest.mark.parametrize("text", [
+    "", "[]", '{"settings": {"gears": {"1": {"percent": {"thresholds": [500]}}}}}', '{"settings": 3}'])
 def test_a_broken_file_gives_the_defaults(tmp_path, text):
     layout = layout_of(RS)
     (tmp_path / "CSSWRS.json").write_text(text)
@@ -252,7 +349,7 @@ def test_unsaved_settings_are_reported(wheel, monkeypatch):
 
     monkeypatch.setattr(os, "replace", full)
     wheel.change("thresholds", 29, 0)
-    assert (wheel.state["Error"], wheel.state["Settings"]["thresholds"][0]) == ("saveFailed", 80)
+    assert (wheel.state["Error"], wheel.values()["thresholds"][0]) == ("saveFailed", 80)
 
 
 def test_garbage_is_ignored(wheel):

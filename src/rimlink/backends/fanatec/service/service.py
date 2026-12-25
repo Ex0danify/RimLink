@@ -277,9 +277,11 @@ class Service:
         if action == "RevLedsChange":
             light = values.get("Light")
             rev_leds.change(values["Name"], whole_number(values["Value"]),
-                            None if light is None else whole_number(light))
+                            None if light is None else whole_number(light), values.get("Gear"))
         elif action == "RevLedsTry":
-            rev_leds.try_revs(whole_number(values["Revs"]))
+            read = {"Revs": ("revs", whole_number), "Gear": ("gear", str), "InPits": ("in_pits", bool),
+                    "Limiter": ("limiter", bool)}
+            rev_leds.drive(**{read[key][0]: read[key][1](value) for key, value in values.items()})
         elif action == "RevLedsTest":
             rev_leds.test()
         elif action == "RevLedsReset":

@@ -2,25 +2,72 @@
 import json
 import os
 import time
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ..protocol import leds
 
-RANGES = {"enabled": 1, "brightness": 100, "flash": 1, "flashFrom": 100, "flashInterval": 1000}
-THRESHOLDS = (80, 82, 84, 86, 88, 90, 92, 94, 96)
+MAX_RPM = 20000
+INTERVALS = (0, 125, 200, 250, 333, 375, 500, 625, 666, 750, 875, 1000)  # ms, 0 does not blink
+SWITCHES = ("enabled", "flash", "inRpm", "perGear", "pitLane", "pitLimiter")
+PATTERNS = ("flashColours", "pitLaneColours", "pitLimiterColours")
+STANDARD = "standard"  # used for every gear without settings of its own
+GEARS = ("R", "N", "1", "2", "3", "4", "5", "6", "7", "8")
+PERCENT, RPM = "percent", "rpm"
+HIGHEST = {PERCENT: 100, RPM: MAX_RPM}
+THRESHOLDS = {PERCENT: (80, 82, 84, 86, 88, 90, 92, 94, 96),
+              RPM: (6500, 6700, 6900, 7100, 7300, 7500, 7700, 7900, 8100)}
+FLASH_FROM = {PERCENT: 99, RPM: 8200}
 TEST_STEP, TEST_HOLD = 0.07, 0.7  # seconds
+
+
+@dataclass(frozen=True)
+class Driving:
+    """What the car does. The revs are in the unit the settings use."""
+    revs: int = 0
+    gear: str = "N"
+    in_pits: bool = False
+    limiter: bool = False
+
+    @property
+    def is_idle(self):
+        return not (self.revs or self.in_pits or self.limiter)
 
 
 def defaults(layout):
     every = leds.COUNT // layout.steps
-    return {"enabled": 1, "brightness": 100, "thresholds": list(THRESHOLDS[::every]),
-            "colours": list(layout.fixed_colours), "flash": 1, "flashFrom": 99, "flashInterval": 200,
-            "flashColours": [leds.RED] * layout.lamps if layout.choices else list(layout.fixed_colours)}
+    fixed = layout.fixed_colours
+    ends = max(1, layout.lamps // 4)
+
+    def pattern(colour, lit=lambda lamp: True):
+        return [(colour if layout.choices else fixed[lamp]) if lit(lamp) else 0
+                for lamp in range(layout.lamps)]
+
+    def at_the_ends(lamp):
+        return lamp < ends or lamp >= layout.lamps - ends
+
+    return {"enabled": 1, "brightness": 100, "flash": 1, "flashColours": pattern(leds.RED),
+            "inRpm": 0, "perGear": 0, "rpmLow": 1000, "rpmHigh": MAX_RPM,
+            "pitLane": 1, "pitLaneColours": pattern(leds.RED, at_the_ends), "pitLaneInterval": 0,
+            "pitLimiter": 1, "pitLimiterColours": pattern(leds.BLUE, at_the_ends), "pitLimiterInterval": 0,
+            "gears": {STANDARD: {mode: {
+                "thresholds": list(THRESHOLDS[mode][::every]), "colours": list(fixed),
+                "flashFrom": FLASH_FROM[mode], "flashInterval": 200} for mode in (PERCENT, RPM)}}}
+
+
+def mode_of(settings):
+    return RPM if settings["inRpm"] else PERCENT
 
 
 def _number(value, highest):
     if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= highest:
         raise ValueError("not a number up to %d" % highest)
+    return value
+
+
+def _interval(value):
+    if value not in INTERVALS:
+        raise ValueError("not an interval")
     return value
 
 
@@ -30,29 +77,73 @@ def _colour(layout, index, value):
     return layout.fixed_colours[index] if value else 0
 
 
-def changed(layout, settings, name, value, light=None):
-    """Returns new settings or raises ValueError. `light` is needed for the lists."""
-    if name in RANGES:
-        return {**settings, name: _number(value, RANGES[name])}
-    if name not in ("thresholds", "colours", "flashColours"):
-        raise ValueError("unknown setting")
-    values = list(settings[name])
+def _replaced(values, light, new):
+    """`new` gives the value for the index of the light."""
     index = _number(light, len(values) - 1)
-    values[index] = _number(value, 100) if name == "thresholds" else _colour(layout, index, value)
-    return {**settings, name: values}
+    return [*values[:index], new(index), *values[index + 1:]]
 
 
-def colours_at(layout, settings, revs, now):
-    """The colour of each light when the engine runs at `revs` percent."""
+def changed(layout, settings, name, value, light=None, gear=None, mode=None):
+    """Returns new settings or raises ValueError. `light` is needed for the lists.
+
+    What belongs to a gear changes in the given mode, or in the one in use."""
+    if name in SWITCHES:
+        return {**settings, name: _number(value, 1)}
+    if name == "brightness":
+        return {**settings, name: _number(value, 100)}
+    if name in ("pitLaneInterval", "pitLimiterInterval"):
+        return {**settings, name: _interval(value)}
+    if name in ("rpmLow", "rpmHigh"):
+        fresh = {**settings, name: _number(value, MAX_RPM)}
+        if fresh["rpmLow"] >= fresh["rpmHigh"]:
+            raise ValueError("the range is empty")
+        return fresh
+    if name in PATTERNS:
+        return {**settings, name: _replaced(settings[name], light, lambda i: _colour(layout, i, value))}
+    gear, mode = gear or STANDARD, mode or mode_of(settings)
+    if gear != STANDARD and gear not in GEARS or mode not in HIGHEST:
+        raise ValueError("unknown gear or mode")
+    own = settings["gears"].get(gear, settings["gears"][STANDARD])
+    group = _changed_group(layout, own[mode], name, value, light, HIGHEST[mode])
+    return {**settings, "gears": {**settings["gears"], gear: {**own, mode: group}}}
+
+
+def _changed_group(layout, group, name, value, light, highest):
+    if name == "thresholds":
+        return {**group, name: _replaced(group[name], light, lambda _: _number(value, highest))}
+    if name == "colours":
+        return {**group, name: _replaced(group[name], light, lambda i: _colour(layout, i, value))}
+    if name == "flashFrom":
+        return {**group, name: _number(value, highest)}
+    if name == "flashInterval":
+        return {**group, name: _interval(value)}
+    raise ValueError("unknown setting")
+
+
+def colours_at(layout, settings, driving, now):
+    """The colour of each light."""
+    dark = [0] * layout.lamps
     if not settings["enabled"]:
-        return [0] * layout.lamps
-    if settings["flash"] and revs > settings["flashFrom"]:
-        interval = settings["flashInterval"]
-        is_lit = not interval or now * 1000 % interval <= interval / 2
-        return list(settings["flashColours"]) if is_lit else [0] * layout.lamps
-    steps = [colour if revs > threshold else 0
-             for colour, threshold in zip(settings["colours"], settings["thresholds"], strict=True)]
-    return _on_lamps(layout, steps)
+        return dark
+
+    def blinking(colours, interval):
+        return list(colours) if not interval or now * 1000 % interval <= interval / 2 else dark
+
+    in_pits = settings["pitLane"] and driving.in_pits
+    if settings["pitLimiter"] and driving.limiter:
+        colours = settings["pitLimiterColours"]
+        if in_pits:
+            colours = [own or other for own, other in zip(colours, settings["pitLaneColours"], strict=True)]
+        return blinking(colours, settings["pitLimiterInterval"])
+    if in_pits:
+        return blinking(settings["pitLaneColours"], settings["pitLaneInterval"])
+    gears = settings["gears"]
+    own = gears.get(driving.gear) if settings["perGear"] else None
+    group = (own or gears[STANDARD])[mode_of(settings)]
+    if settings["flash"] and driving.revs > group["flashFrom"]:
+        return blinking(settings["flashColours"], group["flashInterval"])
+    return _on_lamps(layout, [colour if driving.revs > threshold else 0 for colour, threshold
+                              in zip(group["colours"], group["thresholds"], strict=True)])
 
 
 def _on_lamps(layout, steps):
@@ -74,16 +165,21 @@ class LedStore:
         try:
             body = json.loads(self.path.read_text(encoding="utf-8"))
             self.is_allowed = body.get("allowed") is True
-            settings = self.settings
-            for name, value in body["settings"].items():
-                if isinstance(value, list):
-                    for light, one in enumerate(value):
-                        settings = changed(self.layout, settings, name, one, light)
-                else:
-                    settings = changed(self.layout, settings, name, value)
+            values = dict(body["settings"])
+            gears = values.pop("gears")
+            settings = self._read(self.settings, values)
+            for gear, modes in gears.items():
+                for mode, group in modes.items():
+                    settings = self._read(settings, group, gear=gear, mode=mode)
             self.settings = settings
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass
+
+    def _read(self, settings, values, **place):
+        for name, value in values.items():
+            for light, one in enumerate(value) if isinstance(value, list) else ((None, value),):
+                settings = changed(self.layout, settings, name, one, light, **place)
+        return settings
 
     def save(self, settings=None, allowed=None):
         """Raises OSError and changes nothing if the file cannot be written."""
@@ -104,7 +200,7 @@ class RevLeds:
         self.writable = writable
         self.layout = self.store = None
         self.error = None
-        self.revs = 0
+        self.driving = Driving()
         self._test_start = None
         self._sent = None  # the last report, None if the lights are not ours
 
@@ -114,9 +210,9 @@ class RevLeds:
             return []
         if self._test_start is not None:
             return self._test_colours()
-        if not self.revs:
+        if self.driving.is_idle:
             return [0] * self.layout.lamps
-        return colours_at(self.layout, self.store.settings, self.revs, self._clock())
+        return colours_at(self.layout, self.store.settings, self.driving, self._clock())
 
     @property
     def is_testing(self):
@@ -136,15 +232,20 @@ class RevLeds:
     def fit(self, layout, store):
         """Another steering wheel was put on."""
         self.layout, self.store = layout, store
-        self.error, self.revs, self._test_start, self._sent = None, 0, None, None
+        self.error, self.driving, self._test_start, self._sent = None, Driving(), None, None
 
-    def change(self, name, value, light=None):
+    def change(self, name, value, light=None, gear=None):
         if self.layout:
-            self._save(settings=changed(self.layout, self.store.settings, name, value, light))
+            self._use(changed(self.layout, self.store.settings, name, value, light, gear))
 
     def reset(self):
         if self.layout:
-            self._save(settings=defaults(self.layout))
+            self._use(defaults(self.layout))
+
+    def _use(self, settings):
+        if settings["inRpm"] != self.store.settings["inRpm"]:
+            self.driving = replace(self.driving, revs=0)  # they were in the other unit
+        self._save(settings=settings)
 
     def allow(self):
         if self.blocked == "untested":
@@ -158,10 +259,15 @@ class RevLeds:
             self.error = "saveFailed"
         self.tick()
 
-    def try_revs(self, revs):
+    def drive(self, **values):
+        """Pretends that the car does this. What is left out stays as it is."""
         if self.blocked:
             return
-        self.revs, self.error = _number(revs, 100), None
+        driving = replace(self.driving, **values)
+        _number(driving.revs, HIGHEST[mode_of(self.store.settings)])
+        if driving.gear not in GEARS:
+            raise ValueError("unknown gear")
+        self.driving, self.error = driving, None
         self.tick()
 
     def test(self):
@@ -170,11 +276,11 @@ class RevLeds:
             self.tick()
 
     def stop(self):
-        self.revs, self._test_start = 0, None
+        self.driving, self._test_start = Driving(), None
         self.tick()
 
     def send_failed(self):
-        self.revs, self._test_start, self._sent = 0, None, None
+        self.driving, self._test_start, self._sent = Driving(), None, None
         self.error = "writeFailed"
 
     def tick(self):
@@ -182,7 +288,7 @@ class RevLeds:
             return
         if self.is_testing and self._test_steps() < 0:
             self._test_start = None
-        is_trying = self.revs > 0 or self.is_testing
+        is_trying = self.is_testing or not self.driving.is_idle
         if not is_trying and self._sent is None:
             return
         report = leds.command(self.layout, self.shown, self.store.settings["brightness"])
