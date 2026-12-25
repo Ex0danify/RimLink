@@ -35,6 +35,12 @@ def parser():
     run.add_argument("--no-ui", action="store_true", help="service only, stop with Ctrl+C")
     window = sub.add_parser("ui", help="Linux: open only the window")
     window.add_argument("--port", type=int, default=1883)
+    tel = sub.add_parser("telemetry", help="Linux: show the live data of a running game")
+    tel.add_argument("--seconds", type=float, help="stop after this time (default: Ctrl+C)")
+    fake = sub.add_parser("fakegame", help="Linux: pretend to be a game, to try things without one")
+    fake.add_argument("game", choices=("ac", "forza"))
+    fake.add_argument("--seconds", type=float, default=float("inf"),
+                      help="stop after this time (default: Ctrl+C)")
     sub.add_parser("update", help="Linux: install the latest version")
     sub.add_parser("uninstall", help="Linux: remove RimLink")
     bun = sub.add_parser("bundle", help="inspect or check a capture bundle")
@@ -225,6 +231,53 @@ def run_app(args):
     return status
 
 
+def telemetry(args):
+    import time
+
+    from rimlink import games
+    from rimlink.core.telemetry import Feed
+
+    def show(now):
+        if not now:
+            return "waiting for a game"
+        values = {"driving": now.is_driving, "rpm": now.rpm, "max": now.max_rpm, "gear": now.gear,
+                  "km/h": now.speed, "pits": now.in_pits, "limiter": now.limiter}
+        words = {True: "yes", False: "no", None: "-"}
+        return now.game + "  " + "  ".join(
+            "%s %s" % (name, words[value] if value is None or isinstance(value, bool) else value)
+            for name, value in values.items())
+
+    feed = Feed(games.sources(), lambda _now: None)
+    end = time.monotonic() + args.seconds if args.seconds else float("inf")
+    last = None
+    feed.start()
+    try:
+        while time.monotonic() < end:
+            text = show(feed.current)
+            if text != last:
+                print(text, flush=True)
+                last = text
+            time.sleep(0.2)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        feed.stop()
+    return 0
+
+
+def fake_game(args):
+    from rimlink.games import fake
+
+    try:
+        fake.GAMES[args.game](args.seconds)
+    except FileExistsError as error:
+        print("%s exists already. Is the real game running?" % error.filename, file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
 def restart_if(is_wanted):
     """Replaces this process, so everything it used is free again."""
     if is_wanted:
@@ -276,6 +329,10 @@ def main(argv=None):
         return monitor(args)
     if args.command == "virtual":
         return virtual()
+    if args.command == "telemetry":
+        return telemetry(args)
+    if args.command == "fakegame":
+        return fake_game(args)
     if args.command == "run":
         return run_app(args)
     if args.command in ("update", "uninstall"):

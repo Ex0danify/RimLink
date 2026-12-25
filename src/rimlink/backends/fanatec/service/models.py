@@ -77,7 +77,7 @@ def driver_version(info):
 def rev_leds(rev_leds):
     layout = rev_leds.layout
     body = {"Blocked": rev_leds.blocked, "Error": rev_leds.error, "Testing": rev_leds.is_testing,
-            "Shown": rev_leds.shown}
+            "Shown": rev_leds.shown, "Game": rev_leds.telemetry.game if rev_leds.telemetry else None}
     if layout:
         body.update(Steps=layout.steps, Lamps=layout.lamps, Choices=layout.choices,
                     HasBrightness=layout.has_brightness, FixedColours=layout.fixed_colours,

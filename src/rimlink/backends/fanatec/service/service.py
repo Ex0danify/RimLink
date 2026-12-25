@@ -125,6 +125,7 @@ class Service:
         self.page = "home"
         self.base = None
         self.denied = False
+        self._telemetry = None
         self._sent = {}
         self.monitor = Monitor(lambda topic, body: self._publish(topic, body))
 
@@ -139,6 +140,7 @@ class Service:
 
         menu = TuningMenu(send, writable)
         self.base = Base(key, device, menu, RevLeds(send, writable))
+        self.base.leds.follow(self._telemetry)
         if writable:
             for command in tuning.DESCRIBE:
                 self._send_report(key, command)
@@ -149,7 +151,14 @@ class Service:
     def close(self):
         """Hands the lights back before the service ends."""
         if self.base:
+            self.base.leds.follow(None)
             self.base.leds.stop()
+
+    def telemetry(self, telemetry):
+        """News from the running game, or None once it is gone."""
+        self._telemetry = telemetry
+        if self.base:
+            self.base.leds.follow(telemetry)
 
     def device_removed(self, key):
         if self.base and self.base.key == key:

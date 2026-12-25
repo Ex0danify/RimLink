@@ -11,7 +11,7 @@ NO_CONTROLS = {"controls": [], "canName": False, "namesFailed": False, "hasJoyst
                "namesExported": "", "exportFolder": "", "exportError": ""}
 NO_LEDS = {"leds": {"steps": 0, "lamps": 0, "choices": 0, "hasBrightness": False, "fixed": [], "shown": [],
                     "testing": False, "blocked": "", "error": "", "settings": {}, "gear": "N",
-                    "inPits": False, "limiter": False}}
+                    "inPits": False, "limiter": False, "game": ""}}
 PALETTE = ["#%02x%02x%02x" % colour for colour in leds.PALETTE]
 
 
@@ -52,7 +52,7 @@ def apply(state, topic, body):
             "testing": bool(body.get("Testing")), "blocked": body.get("Blocked") or "",
             "error": body.get("Error") or "", "settings": body.get("Settings") or {},
             "gear": body.get("Gear") or "N", "inPits": bool(body.get("InPits")),
-            "limiter": bool(body.get("Limiter"))}
+            "limiter": bool(body.get("Limiter")), "game": body.get("Game") or ""}
     elif topic == models.TUNING:
         _apply_tuning(state, body)
     elif topic == models.MONITOR_STATUS:

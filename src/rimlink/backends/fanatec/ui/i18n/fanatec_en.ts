@@ -145,6 +145,10 @@
     <message id="ledsEnabled"><source></source><translation>Enabled</translation></message>
     <message id="ledsDisabled"><source></source><translation>Disabled</translation></message>
     <message id="resetToDefault"><source></source><translation>Reset to Default</translation></message>
+    <message id="liveData"><source></source><translation>Live data</translation></message>
+    <message id="liveOff"><source></source><translation>Switch on live data to let a running game control these lights through RimLink. Leave it off if the game or SimHub does that already.</translation></message>
+    <message id="liveWaiting"><source></source><translation>Waiting for live data from a game.</translation></message>
+    <message id="liveFrom"><source></source><translation>Receiving live data from %1.</translation></message>
     <message id="ledThresholds"><source></source><translation>Lights</translation></message>
     <message id="ledThresholdHint"><source></source><translation>Each light comes on when the engine runs faster than this share of its highest revs.</translation></message>
     <message id="ledColourHint"><source></source><translation>Click a light to choose its colour.</translation></message>
@@ -161,7 +165,7 @@
     <message id="tryLeds"><source></source><translation>Try it on the wheel</translation></message>
     <message id="fakeRevs"><source></source><translation>Fake revs</translation></message>
     <message id="testLeds"><source></source><translation>Test LEDs</translation></message>
-    <message id="tryHint"><source></source><translation>The lights cannot follow a game yet. Move the slider to see them react.</translation></message>
+    <message id="tryHint"><source></source><translation>Move the slider to see the lights react. This comes before live data from a game.</translation></message>
     <message id="ledsNone"><source></source><translation>This steering wheel has no rev LEDs.</translation></message>
     <message id="ledsUntested"><source></source><translation>Nobody has tested the lights of this steering wheel with RimLink yet. Only continue if you accept that risk.</translation></message>
     <message id="allowLeds"><source></source><translation>Try anyway</translation></message>

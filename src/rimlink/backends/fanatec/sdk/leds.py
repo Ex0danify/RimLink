@@ -9,7 +9,7 @@ from ..protocol import leds
 
 MAX_RPM = 20000
 INTERVALS = (0, 125, 200, 250, 333, 375, 500, 625, 666, 750, 875, 1000)  # ms, 0 does not blink
-SWITCHES = ("enabled", "flash", "inRpm", "perGear", "pitLane", "pitLimiter")
+SWITCHES = ("enabled", "live", "flash", "inRpm", "perGear", "pitLane", "pitLimiter")
 PATTERNS = ("flashColours", "pitLaneColours", "pitLimiterColours")
 STANDARD = "standard"  # used for every gear without settings of its own
 GEARS = ("R", "N", "1", "2", "3", "4", "5", "6", "7", "8")
@@ -46,13 +46,21 @@ def defaults(layout):
     def at_the_ends(lamp):
         return lamp < ends or lamp >= layout.lamps - ends
 
-    return {"enabled": 1, "brightness": 100, "flash": 1, "flashColours": pattern(leds.RED),
+    return {"enabled": 1, "live": 0, "brightness": 100, "flash": 1, "flashColours": pattern(leds.RED),
             "inRpm": 0, "perGear": 0, "rpmLow": 1000, "rpmHigh": MAX_RPM,
             "pitLane": 1, "pitLaneColours": pattern(leds.RED, at_the_ends), "pitLaneInterval": 0,
             "pitLimiter": 1, "pitLimiterColours": pattern(leds.BLUE, at_the_ends), "pitLimiterInterval": 0,
             "gears": {STANDARD: {mode: {
                 "thresholds": list(THRESHOLDS[mode][::every]), "colours": list(fixed),
                 "flashFrom": FLASH_FROM[mode], "flashInterval": 200} for mode in (PERCENT, RPM)}}}
+
+
+def driving_from(telemetry, settings):
+    """What the lights need to know of a game, in the unit the settings use."""
+    revs = telemetry.rpm or 0
+    if mode_of(settings) == PERCENT:
+        revs = min(100, 100 * revs // telemetry.max_rpm) if telemetry.max_rpm else 0
+    return Driving(revs, telemetry.gear or "N", bool(telemetry.in_pits), bool(telemetry.limiter))
 
 
 def mode_of(settings):
@@ -193,14 +201,18 @@ class LedStore:
 
 
 class RevLeds:
-    """Lights the wheel only while somebody tries the settings, so games keep control otherwise."""
+    """Lights the wheel while somebody tries the settings, or for a game if live data is switched on.
+
+    Otherwise it sends nothing, so games can control the lights themselves."""
 
     def __init__(self, send, writable, clock=time.monotonic):
         self._send, self._clock = send, clock
         self.writable = writable
         self.layout = self.store = None
         self.error = None
-        self.driving = Driving()
+        self.driving = Driving()  # what somebody tries on the page
+        self.telemetry = None  # what the running game tells
+        self._has_failed = False  # leaves the wheel alone until something changes
         self._test_start = None
         self._sent = None  # the last report, None if the lights are not ours
 
@@ -210,9 +222,25 @@ class RevLeds:
             return []
         if self._test_start is not None:
             return self._test_colours()
-        if self.driving.is_idle:
+        driving = self.driving
+        if driving.is_idle and self.is_live:
+            driving = driving_from(self.telemetry, self.store.settings)
+        if driving.is_idle:
             return [0] * self.layout.lamps
-        return colours_at(self.layout, self.store.settings, self.driving, self._clock())
+        return colours_at(self.layout, self.store.settings, driving, self._clock())
+
+    @property
+    def is_live(self):
+        """A game is being driven and may control the lights."""
+        if self.blocked or self._has_failed or not (self.telemetry and self.telemetry.is_driving):
+            return False
+        return bool(self.store.settings["live"] and self.store.settings["enabled"])
+
+    def follow(self, telemetry):
+        """Takes what the game tells, or None once it is gone."""
+        self.telemetry = telemetry
+        if telemetry is None:
+            self._has_failed = False
 
     @property
     def is_testing(self):
@@ -240,7 +268,7 @@ class RevLeds:
 
     def reset(self):
         if self.layout:
-            self._use(defaults(self.layout))
+            self._use({**defaults(self.layout), "live": self.store.settings["live"]})
 
     def _use(self, settings):
         if settings["inRpm"] != self.store.settings["inRpm"]:
@@ -254,7 +282,7 @@ class RevLeds:
     def _save(self, **values):
         try:
             self.store.save(**values)
-            self.error = None
+            self.error, self._has_failed = None, False
         except OSError:
             self.error = "saveFailed"
         self.tick()
@@ -281,20 +309,20 @@ class RevLeds:
 
     def send_failed(self):
         self.driving, self._test_start, self._sent = Driving(), None, None
-        self.error = "writeFailed"
+        self.error, self._has_failed = "writeFailed", True
 
     def tick(self):
         if self.blocked:
             return
         if self.is_testing and self._test_steps() < 0:
             self._test_start = None
-        is_trying = self.is_testing or not self.driving.is_idle
-        if not is_trying and self._sent is None:
+        is_ours = self.is_testing or not self.driving.is_idle or self.is_live
+        if not is_ours and self._sent is None:
             return
         report = leds.command(self.layout, self.shown, self.store.settings["brightness"])
         if report != self._sent:
             self._send(report)
-        self._sent = report if is_trying else None
+        self._sent = report if is_ours else None
 
     def _test_steps(self):
         """How many steps the test lights right now, below 0 once it is over."""
