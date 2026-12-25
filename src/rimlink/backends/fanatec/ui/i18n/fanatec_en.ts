@@ -114,6 +114,10 @@
     <message id="accessNoRule"><source></source><translation>A rule is missing that gives you access to Fanatec devices. This command installs it.</translation></message>
     <message id="accessOldRule"><source></source><translation>The rule that gives you access to Fanatec devices is outdated. This command installs the new one.</translation></message>
     <message id="accessReplug"><source></source><translation>You have no access yet. Unplug the wheel base and connect it again. If that does not help, log out and in once.</translation></message>
+    <message id="checkWinecarte"><source></source><translation>Winecarte, which passes on live data from games</translation></message>
+    <message id="winecarteMissing"><source></source><translation>Optional. Many Windows games keep their live data in memory that Linux programs cannot read. Winecarte makes it available, for example for Assetto Corsa, Le Mans Ultimate, Automobilista 2 and RaceRoom. Games that send their data over the network, like Forza, do not need it. The command installs it into your home folder.</translation></message>
+    <message id="winecarteIncomplete"><source></source><translation>Winecarte is incomplete. Install it again.</translation></message>
+    <message id="winecarteReady"><source></source><translation>In Steam, open the Properties of each game that needs it and paste this into Launch Options. If no live data arrives after the first start, close the game completely and start it again.</translation></message>
     <message id="copyCommand"><source></source><translation>Copy command</translation></message>
     <message id="openInstructions"><source></source><translation>Open instructions</translation></message>
     <message id="pause"><source></source><translation>Pause</translation></message>

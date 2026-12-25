@@ -10,7 +10,7 @@ from ...core.paths import installed_commit
 from .device import hidraw
 from .service.service import BASE_PIDS
 
-OK, WAITING, PROBLEM = "ok", "waiting", "problem"
+OK, WAITING, PROBLEM, OPTIONAL = "ok", "waiting", "problem", "optional"
 DRIVER_PAGE = "https://github.com/gotzl/hid-fanatecff#installation"
 MODULE = b"/hid-fanatec.ko"
 RULE = Path(__file__).parent / "70-rimlink.rules"
@@ -25,6 +25,14 @@ MOSQUITTO = {
     "pacman": "sudo pacman -S mosquitto",
     "zypper": "sudo zypper install mosquitto",
 }
+WINECARTE_PAGE = "https://github.com/srounce/winecarte#quickstart"
+WINECARTE_VERSION = "0.6.2"
+WINECARTE_SHA256 = "f99c4774bf049cdb6e1b60631ed16104d23e1a99174247108ce3f1cfcf56fef6"
+INSTALL_WINECARTE = (
+    'f=$(mktemp) && curl -fL https://github.com/srounce/winecarte/releases/download/v{0}/winecarte-v{0}.tar.gz'
+    ' -o "$f" && echo "{1}  $f" | sha256sum -c && mkdir -p ~/.local/bin'
+    ' && tar -xzf "$f" -C ~/.local/bin --strip-components=1 --no-same-owner'
+).format(WINECARTE_VERSION, WINECARTE_SHA256)
 
 
 def _row(name, status, note="", command="", link="", detail=""):
@@ -123,7 +131,19 @@ def access(root, devices, can_use):
     return _row("access", PROBLEM, "accessReplug") if devices else _row("access", OK)
 
 
-def run(start_error="", root=Path("/"), release=None, which=shutil.which, can_use=os.access):
+def winecarte(home, which):
+    """Winecarte is optional and hands the shared memory of a game to Linux programs."""
+    # programs started from the desktop do not always have this folder on their PATH
+    local = home / ".local/bin/winecarte-run"
+    found = local if local.is_file() else which("winecarte-run")
+    if not found:
+        return _row("winecarte", OPTIONAL, "winecarteMissing", INSTALL_WINECARTE, WINECARTE_PAGE)
+    if not (Path(found).resolve().parent / "wine2linux.exe").is_file():
+        return _row("winecarte", PROBLEM, "winecarteIncomplete", INSTALL_WINECARTE, WINECARTE_PAGE)
+    return _row("winecarte", OK, "winecarteReady", shlex.quote(str(found)) + " %command%")
+
+
+def run(start_error="", root=Path("/"), release=None, which=shutil.which, can_use=os.access, home=None):
     sysfs = root / "sys/class/hidraw"
     devices = [device for device in hidraw.find(sysfs) if not device.virtual]
     driver_row, is_installed = driver(root, release or platform.release(), which)
@@ -131,5 +151,6 @@ def run(start_error="", root=Path("/"), release=None, which=shutil.which, can_us
     rows = [mosquitto(start_error, which), driver_row, loaded_row,
             wheel(devices, sysfs, loaded_row["status"] == OK), access(root, devices, can_use)]
     commit = installed_commit()
-    return {"rows": rows, "ready": all(row["status"] != PROBLEM for row in rows),
+    return {"rows": [*rows, winecarte(home or Path.home(), which)],
+            "ready": all(row["status"] != PROBLEM for row in rows),
             "version": "%s (%s)" % (__version__, commit[:7] or "development")}
