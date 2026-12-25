@@ -58,8 +58,9 @@ The buttons page shows what you press. You can name each button and click its pl
 Press Export to save the names of your steering wheel as a file. If you send it to us, everyone with
 the same one gets them.
 
-The rev LEDs page sets when each light of your steering wheel comes on and how the lights flash. The
-lights cannot follow a game yet, but you can try them with a slider for fake revs.
+The rev LEDs page sets when each light of your steering wheel comes on, for all gears or each one, how
+the lights flash and what they show in the pits. They cannot follow a game yet, but you can try them
+with a slider for fake revs.
 
 The monitor page shows what RimLink sends to the wheel base and what it answers. If something goes
 wrong, open it and press Save to get a file you can attach to a bug report.

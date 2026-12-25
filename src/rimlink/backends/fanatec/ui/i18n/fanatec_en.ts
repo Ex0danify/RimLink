@@ -165,5 +165,26 @@
     <message id="ledsWriteFailed"><source></source><translation>The lights could not be reached.</translation></message>
     <message id="ledNumber"><source></source><translation>Light %1</translation></message>
     <message id="percentSign"><source></source><translation>%</translation></message>
+    <message id="revLed"><source></source><translation>Rev LED</translation></message>
+    <message id="pitLed"><source></source><translation>Pit LED</translation></message>
+    <message id="valueMode"><source></source><translation>Value Mode</translation></message>
+    <message id="percentage"><source></source><translation>Percentage</translation></message>
+    <message id="rpm"><source></source><translation>RPM</translation></message>
+    <message id="rpmValue"><source></source><translation>%1 RPM</translation></message>
+    <message id="gearMode"><source></source><translation>Gear Mode</translation></message>
+    <message id="perGear"><source></source><translation>Per Gear</translation></message>
+    <message id="sameForAll"><source></source><translation>Standard</translation></message>
+    <message id="editGear"><source></source><translation>Settings for gear</translation></message>
+    <message id="fakeGear"><source></source><translation>Fake gear</translation></message>
+    <message id="gearUsesStandard"><source></source><translation>This gear uses the standard values until you change something here.</translation></message>
+    <message id="rpmRange"><source></source><translation>RPM Range</translation></message>
+    <message id="fromTo"><source></source><translation>%1 – %2</translation></message>
+    <message id="ledRpmHint"><source></source><translation>Each light comes on when the engine runs faster than this.</translation></message>
+    <message id="inPits"><source></source><translation>In the pits</translation></message>
+    <message id="limiterOn"><source></source><translation>Pit limiter on</translation></message>
+    <message id="pitlane"><source></source><translation>Pitlane</translation></message>
+    <message id="pitLimiter"><source></source><translation>Pit Limiter</translation></message>
+    <message id="pitlaneHint"><source></source><translation>These lights show up while the car is in the pits.</translation></message>
+    <message id="pitLimiterHint"><source></source><translation>These lights show up while the pit limiter holds the speed down.</translation></message>
 </context>
 </TS>

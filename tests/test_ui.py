@@ -178,6 +178,10 @@ def led_page(tmp_path):
     assert [m for m in messages if ".qml" in m or "QString::arg" in m] == []
 
 
+def led_values(bridge, gear="standard", mode="percent"):
+    return bridge.state["leds"]["settings"]["gears"][gear][mode]
+
+
 def visible_items(item):
     for child in item.childItems():
         if child.isVisible():
@@ -215,7 +219,7 @@ def test_dragging_a_threshold_and_the_fake_revs(led_page):
     for y in (start + 20, start + 60, slider.height() - 1):
         QTest.mouseMove(window, at(slider, middle, y))
     QTest.mouseRelease(window, Qt.LeftButton, Qt.NoModifier, at(slider, middle, slider.height() - 1))
-    assert bridge.state["leds"]["settings"]["thresholds"][0] < 5
+    assert led_values(bridge)["thresholds"][0] < 5
 
     revs = next(item for item in visible_items(find("fakeRevs"))
                 if item.metaObject().indexOfProperty("snapMode") >= 0)
@@ -250,16 +254,81 @@ def test_typing_a_threshold_and_picking_a_colour(led_page):
     QTest.keyClick(window, Qt.Key_2)
     QTest.keyClick(window, Qt.Key_9)
     QTest.keyClick(window, Qt.Key_Return)
-    assert bridge.state["leds"]["settings"]["thresholds"][0] == 29
+    assert led_values(bridge)["thresholds"][0] == 29
 
     before = items()
     click(next(item for item in before if item.objectName() == "flash8"))
     offered = [item for item in items() if item not in before
-               and item.metaObject().indexOfProperty("colour") >= 0]
+               and item.objectName().startswith("colour")]
     assert len(offered) == 14
     assert all(item.mapToScene(QPointF(item.width(), 0)).x() <= window.width() for item in offered)
     click(offered[2])
     assert bridge.state["leds"]["settings"]["flashColours"] == [1] * 8 + [2]
+
+
+def test_switching_modes_gears_and_tabs(led_page):
+    from PySide6.QtCore import QMetaObject
+    from PySide6.QtTest import QTest
+
+    bridge, window = led_page(0x14)
+
+    def shown():
+        return {item.objectName(): item for item in visible_items(window.contentItem()) if item.objectName()}
+
+    def press(name):
+        QMetaObject.invokeMethod(shown()[name], "click")
+        QTest.qWait(20)
+
+    def numbers():
+        found = shown()
+        return [(round(found["threshold%d" % i].property("value")), int(found["box%d" % i].property("text")))
+                for i in (0, 8)]
+
+    for _ in range(2):
+        press("rpmMode")
+        assert numbers() == [(6500, 6500), (8100, 8100)]
+        assert shown()["flashFrom"].property("shown") == 8200 and "rpmRange" in shown()
+        press("percentMode")
+        assert numbers() == [(80, 80), (96, 96)]
+        assert shown()["flashFrom"].property("shown") == 99 and "rpmRange" not in shown()
+
+    assert "gear3" not in shown()
+    press("perGear")
+    press("gear3")
+    assert bridge.state["leds"]["gear"] == "3"
+    slider = shown()["threshold0"]
+    slider.setProperty("value", 40)
+    QMetaObject.invokeMethod(slider, "submit")
+    assert (led_values(bridge, "3")["thresholds"][0], led_values(bridge)["thresholds"][0]) == (40, 80)
+    press("gear4")
+    assert numbers()[0] == (80, 80)
+    press("gear3")
+    assert numbers()[0] == (40, 40)
+
+    press("pitTab")
+    assert "threshold0" not in shown() and "pitLane0" in shown()
+    press("pitLane2")
+    assert bridge.state["leds"]["settings"]["pitLaneColours"] == [4, 4, 4, 0, 0, 0, 0, 3, 3]
+    press("inPits")
+    assert bridge.state["leds"]["shown"] == [4, 4, 4, 0, 0, 0, 0, 3, 3]
+
+
+def test_the_rpm_range_never_gets_empty(led_page):
+    from PySide6.QtCore import QMetaObject
+    from PySide6.QtQml import QQmlProperty
+    from PySide6.QtTest import QTest
+
+    bridge, window = led_page(0x14)
+    bridge.act("RevLedsChange", {"Name": "inRpm", "Value": 1})
+    QTest.qWait(20)
+    slider = next(item for item in visible_items(window.contentItem()) if item.objectName() == "rpmRange")
+    for low, high, expected in ((5000, 9000, (5000, 9000)), (12000, 12000, (12000, 12500)),
+                                (2000, 3000, (2000, 3000)), (20000, 20000, (19500, 20000))):
+        for name, value in (("second.value", high), ("first.value", low), ("second.value", high)):
+            assert QQmlProperty.write(slider, name, value)
+        QMetaObject.invokeMethod(slider, "submit")
+        settings = bridge.state["leds"]["settings"]
+        assert (settings["rpmLow"], settings["rpmHigh"]) == expected
 
 
 def test_window_loads_without_warnings():
