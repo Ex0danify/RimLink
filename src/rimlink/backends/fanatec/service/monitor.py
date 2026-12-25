@@ -4,7 +4,7 @@ from collections import deque
 
 from ....core.files import local_folder
 from ....core.traffic import LIMIT, Traffic
-from ..protocol import sysreport, tuning
+from ..protocol import leds, sysreport, tuning
 from . import models
 
 SEND_EVERY = 0.1  # seconds
@@ -15,7 +15,7 @@ COMMANDS = {b"\xff\x03\x00": "writeTuning", b"\xff\x03\x01": "selectSetup", b"\x
 
 def kind_of(data, direction):
     if direction != "in":
-        return COMMANDS.get(data[:3], "")
+        return "lightRevLeds" if leds.is_command(data) else COMMANDS.get(data[:3], "")
     if tuning.is_report(data):
         return "tuningValues"
     if sysreport.parse(data):

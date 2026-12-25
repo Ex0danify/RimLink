@@ -10,6 +10,7 @@ GridLayout {
     property real low: 0
     property real high: 100
     property real step: 1
+    property int numberWidth: 56
     // a special value one step above the highest number
     property bool hasTop: false
     property string topText: ""
@@ -17,6 +18,7 @@ GridLayout {
     readonly property real shown: hasTop && slider.value > high ? topValue : slider.value
     property real topValue: high
     signal moved(real value)
+    signal dragged(real value)
 
     function submit() {
         if (shown !== value)
@@ -46,8 +48,11 @@ GridLayout {
         stepSize: row.step
         snapMode: Slider.SnapAlways
         value: row.position()
+        // a new range cuts the value, so take it from the owner again
+        onFromChanged: value = Qt.binding(() => row.position())
+        onToChanged: value = Qt.binding(() => row.position())
         onPressedChanged: if (!pressed) row.submit()
-        onMoved: if (!pressed) row.submit()
+        onMoved: pressed ? row.dragged(row.shown) : row.submit()
         Accessible.name: caption.text
 
         background: Rectangle {
@@ -76,7 +81,7 @@ GridLayout {
         }
     }
     Text {
-        Layout.preferredWidth: 56
+        Layout.preferredWidth: row.numberWidth
         horizontalAlignment: Text.AlignRight
         color: "#c6ccda"
         font.pixelSize: 13

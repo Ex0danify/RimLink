@@ -1,6 +1,7 @@
 """What the pages show, built from the service's messages. No Qt in here."""
-from ..protocol import rims
+from ..protocol import leds, rims
 from ..protocol.tuning import SETTINGS
+from ..sdk.leds import GEARS, INTERVALS
 from ..service import models
 
 NO_TUNING = {"readOnly": True, "settings": {}, "setup": -1, "standard": False, "torque": 0,
@@ -8,13 +9,18 @@ NO_TUNING = {"readOnly": True, "settings": {}, "setup": -1, "standard": False, "
              "hasBackup": False}
 NO_CONTROLS = {"controls": [], "canName": False, "namesFailed": False, "hasJoystick": False, "joystick": [],
                "namesExported": "", "exportFolder": "", "exportError": ""}
+NO_LEDS = {"leds": {"steps": 0, "lamps": 0, "choices": 0, "hasBrightness": False, "fixed": [], "shown": [],
+                    "testing": False, "blocked": "", "error": "", "settings": {}, "gear": "N",
+                    "inPits": False, "limiter": False}}
+PALETTE = ["#%02x%02x%02x" % colour for colour in leds.PALETTE]
 
 
 def initial():
     return {"serviceOnline": False, "connected": False, "baseName": "", "firmware": "", "rimName": "",
             "hasAngle": False, "angle": 0, "maxAngle": 0, "noPermission": False,
             "monitorSaved": "", "monitorFolder": "", "monitorError": "",
-            **NO_TUNING, **NO_CONTROLS}
+            "palette": PALETTE, "intervals": list(INTERVALS), "gears": list(GEARS),
+             **NO_TUNING, **NO_CONTROLS, **NO_LEDS}
 
 
 def apply(state, topic, body):
@@ -32,12 +38,21 @@ def apply(state, topic, body):
         state.update(connected=bool(body.get("IsConnected")), baseName=body.get("Name") or "",
                      firmware=body.get("WheelBaseFirmwareVersion") or "")
         if not state["connected"]:
-            state.update({**NO_TUNING, **NO_CONTROLS}, rimName="", hasAngle=False)
+            state.update({**NO_TUNING, **NO_CONTROLS, **NO_LEDS}, rimName="", hasAngle=False)
     elif topic == models.CONTROLS:
         state.update(controls=body.get("Controls") or [], canName=bool(body.get("CanName")),
                      namesFailed=bool(body.get("Failed")), hasJoystick=bool(body.get("Joystick")),
                      namesExported=body.get("Exported") or "", exportFolder=body.get("ExportFolder") or "",
                      exportError=body.get("ExportError") or "")
+    elif topic == models.REV_LEDS:
+        state["leds"] = {
+            "steps": body.get("Steps") or 0, "lamps": body.get("Lamps") or 0,
+            "choices": body.get("Choices") or 0, "hasBrightness": bool(body.get("HasBrightness")),
+            "fixed": body.get("FixedColours") or [], "shown": body.get("Shown") or [],
+            "testing": bool(body.get("Testing")), "blocked": body.get("Blocked") or "",
+            "error": body.get("Error") or "", "settings": body.get("Settings") or {},
+            "gear": body.get("Gear") or "N", "inPits": bool(body.get("InPits")),
+            "limiter": bool(body.get("Limiter"))}
     elif topic == models.TUNING:
         _apply_tuning(state, body)
     elif topic == models.MONITOR_STATUS:

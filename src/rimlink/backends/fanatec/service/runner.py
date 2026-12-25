@@ -46,6 +46,7 @@ class Runner:
         self._stopping.set()
         for thread in self._threads:
             thread.join(2)
+        self.service.close()
         self.bus.publish(models.HEALTH, {"Status": "offline"})
         self.bus.stop()
         for outbox in self._outboxes.values():
@@ -106,7 +107,7 @@ class Runner:
             self.service.monitor.sent(number, device.info, data, t, error)
             if error:
                 log.warning("cannot write to %s: %s", path, error)
-                self.service.write_failed(path)
+                self.service.write_failed(path, data)
         elif kind == "gone":
             path = args[0]
             entry = self._open.pop(path, None)

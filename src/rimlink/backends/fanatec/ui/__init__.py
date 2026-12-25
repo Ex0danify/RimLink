@@ -21,12 +21,14 @@ def action(name, values):
 
 PAGES = Pages(
     pages=(page("home", "HomePage.qml", "home"), page("tuning", "TuningPage.qml", "wheelbase"),
+           page("revLeds", "LedPage.qml", "revleds"),
            page("buttons", "ButtonsPage.qml", "steeringwheel"),
            page("monitor", "MonitorPage.qml", "monitor", needs_device=False),
            page("checks", "ChecksPage.qml", "checks", needs_device=False, look=checks.run)),
     catalogue=HERE / "i18n" / "fanatec_en.qm",
     topics=(models.HEALTH, models.ACCESS, models.DEVICE_INFO, models.ANGLE, models.CONTROLS, models.JOYSTICK,
-            models.CHANGE, models.TUNING, models.TORQUE, models.TUNING_STATUS, models.MONITOR_STATUS),
+            models.CHANGE, models.TUNING, models.TORQUE, models.TUNING_STATUS, models.REV_LEDS,
+            models.MONITOR_STATUS),
     streams=(models.MONITOR,),
     health=models.HEALTH,
     requests=((models.IN_TOPIC, {"Action": "LoadDeviceList", "Message": "Refresh"}),),

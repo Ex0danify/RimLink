@@ -14,7 +14,7 @@ ColumnLayout {
         readTuning: qsTrId("kindReadTuning"), toggleMode: qsTrId("kindToggleMode"),
         enableReports: qsTrId("kindEnableReports"), readSystem: qsTrId("kindReadSystem"),
         tuningValues: qsTrId("kindTuningValues"), systemReport: qsTrId("kindSystemReport"),
-        input: qsTrId("kindInput")
+        input: qsTrId("kindInput"), lightRevLeds: qsTrId("kindRevLeds")
     })
     readonly property var looks: ({
         "in": { mark: "←", color: "#3ddc97" }, "out": { mark: "→", color: "#7ab8ff" },

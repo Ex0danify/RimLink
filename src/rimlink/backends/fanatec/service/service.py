@@ -8,10 +8,11 @@ from .... import __version__
 from ....core import hid
 from ....core.files import local_folder
 from ....core.paths import config_dir
-from ..protocol import rims, sysreport, torque, tuning
+from ..protocol import leds, rims, sysreport, torque, tuning
 from ..sdk.backup import Backups
 from ..sdk.controls import ButtonNames, keys_of, kind_of
 from ..sdk.inputs import HAT_CENTRED, RimInputs
+from ..sdk.leds import LedStore, RevLeds
 from ..sdk.tuning import TuningMenu
 from . import models
 from .monitor import Monitor
@@ -23,6 +24,7 @@ DD_MAX_ROTATION, LEGACY_ROTATION = 2520, 900
 X, RX, RY, HAT = 0x30, 0x33, 0x34, 0x39
 RIM_PAGES = ("home", "steeringwheel")
 TUNING_PAGE = "wheelbase"
+LED_PAGE = "revleds"
 MONITOR_PAGE = "monitor"
 ANGLE_PAGES = ("home", TUNING_PAGE)
 RANGE_EVERY = 1.0  # seconds between reads of the rotation range
@@ -48,8 +50,8 @@ def whole_number(value):
 
 
 class Base:
-    def __init__(self, key, device, tuning_menu):
-        self.key, self.device, self.tuning = key, device, tuning_menu
+    def __init__(self, key, device, tuning_menu, rev_leds):
+        self.key, self.device, self.tuning, self.leds = key, device, tuning_menu, rev_leds
         self._range, self._range_due = None, 0.0
         self.fields = hid.input_fields(device.descriptor)
         self.numbered = any(self.fields)
@@ -131,14 +133,23 @@ class Service:
         if self.base or device.info.pid not in BASE_PIDS:
             return False
         writable = device.writable and self._send_report is not None
-        menu = TuningMenu(lambda report: self._send_report(key, report), writable)
-        self.base = Base(key, device, menu)
+
+        def send(report):
+            self._send_report(key, report)
+
+        menu = TuningMenu(send, writable)
+        self.base = Base(key, device, menu, RevLeds(send, writable))
         if writable:
             for command in tuning.DESCRIBE:
                 self._send_report(key, command)
             menu.read()
         self.publish_all()
         return True
+
+    def close(self):
+        """Hands the lights back before the service ends."""
+        if self.base:
+            self.base.leds.stop()
 
     def device_removed(self, key):
         if self.base and self.base.key == key:
@@ -150,8 +161,11 @@ class Service:
             return
         system = sysreport.parse(data)
         if system:
+            wheel = self.base.rim
             if self.base.apply_system(system):
                 self._identify(system)
+                if self.base.rim is not wheel:
+                    self._fit_leds()
                 self._publish_device()
                 self._publish_rim()
                 self._publish_tuning()
@@ -171,8 +185,21 @@ class Service:
             self._backups[key] = Backups(self._folder / "backups", *key)
         self.base.tuning.identify(menu, base_type, self._backups[key])
 
-    def write_failed(self, key):
-        if self.base and self.base.key == key:
+    def _fit_leds(self):
+        rim, module = self.base.rim.rim, self.base.module
+        layout = leds.layout_for(rim.id, module)
+        code = rim.code + ("-" + rims.MODULES[module] if module in rims.MODULES and module else "")
+        store = layout and LedStore(self._folder / "leds", code, layout, self.base.device.info.virtual)
+        self.base.leds.fit(layout, store)
+        self._publish_leds()
+
+    def write_failed(self, key, report=b""):
+        if not self.base or self.base.key != key:
+            return
+        if leds.is_command(report):
+            self.base.leds.send_failed()
+            self._publish_leds()
+        else:
             self.base.tuning.send_failed()
             self._publish_tuning()
 
@@ -181,6 +208,8 @@ class Service:
             if self.base.tuning.is_busy:
                 self.base.tuning.tick()
                 self._publish_tuning()
+            self.base.leds.tick()
+            self._publish_leds()
             self.base.rim.expire()
             self._publish_live()
         self.monitor.tick()
@@ -199,6 +228,9 @@ class Service:
         elif action == "SetPageContext" and isinstance(message, str):
             self.page = message
             self.monitor.open(message == MONITOR_PAGE)
+            if self.base and message != LED_PAGE:
+                self.base.leds.stop()
+            self._publish_leds(force=message == LED_PAGE)
             if message in RIM_PAGES:
                 self._publish_rim(force=True)
             if message in ANGLE_PAGES:
@@ -214,6 +246,12 @@ class Service:
             except (ValueError, TypeError, OverflowError):
                 log.warning("unusable values for %s", action)
             self._publish_tuning()
+        elif action.startswith("RevLeds"):
+            try:
+                self._led_action(action, json.loads(message))
+            except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+                log.warning("unusable values for %s", action)
+            self._publish_leds()
         elif action in ("MonitorInputs", "MonitorSave"):
             try:
                 values = json.loads(message)
@@ -231,6 +269,25 @@ class Service:
             self._publish_controls()
         else:
             log.info("ignored action %s", action)
+
+    def _led_action(self, action, values):
+        if not self.base:
+            return
+        rev_leds = self.base.leds
+        if action == "RevLedsChange":
+            light = values.get("Light")
+            rev_leds.change(values["Name"], whole_number(values["Value"]),
+                            None if light is None else whole_number(light), values.get("Gear"))
+        elif action == "RevLedsTry":
+            read = {"Revs": ("revs", whole_number), "Gear": ("gear", str), "InPits": ("in_pits", bool),
+                    "Limiter": ("limiter", bool)}
+            rev_leds.drive(**{read[key][0]: read[key][1](value) for key, value in values.items()})
+        elif action == "RevLedsTest":
+            rev_leds.test()
+        elif action == "RevLedsReset":
+            rev_leds.reset()
+        elif action == "RevLedsAllow":
+            rev_leds.allow()
 
     def _controls_action(self, action, values):
         if not self.base:
@@ -313,6 +370,7 @@ class Service:
         self._publish_angle(force=True)
         self._publish_rim(force=True)
         self._publish_tuning(force=True)
+        self._publish_leds(force=True)
 
     def _send(self, topic, body, force=False):
         if force or self._sent.get(topic) != body:
@@ -339,6 +397,10 @@ class Service:
         self._send(models.TUNING_STATUS, {
             "Blocked": menu.blocked, "Locked": locked, "Error": menu.error,
             "HasBackup": menu.backup is not None}, force)
+
+    def _publish_leds(self, force=False):
+        if self.base:
+            self._send(models.REV_LEDS, models.rev_leds(self.base.leds), force)
 
     def _publish_live(self):
         if self.page in ANGLE_PAGES:
