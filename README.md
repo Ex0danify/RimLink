@@ -26,8 +26,8 @@ Wine.
 ## Status
 
 **Under development.** There is an early preview that shows what your wheel does and lets you
-change the tuning menu of the wheel base. It has not been tried on real hardware yet. Before the
-first change to a setup, RimLink saves its values so you can restore them.
+change the tuning menu of the wheel base, which has been tried on real hardware. Before the first
+change to a setup, RimLink saves its values so you can restore them.
 
 To install it, [download RimLink](https://github.com/Ex0danify/RimLink/archive/refs/heads/master.zip),
 unpack it, open a terminal in the folder and run
@@ -57,6 +57,9 @@ The virtual one can pretend to be other hardware, for example
 The buttons page shows what you press. You can name each button and click its place on the wheel.
 Press Export to save the names of your steering wheel as a file. If you send it to us, everyone with
 the same one gets them.
+
+The rev LEDs page sets when each light of your steering wheel comes on and how the lights flash. The
+lights cannot follow a game yet, but you can try them with a slider for fake revs.
 
 The monitor page shows what RimLink sends to the wheel base and what it answers. If something goes
 wrong, open it and press Save to get a file you can attach to a bug report.

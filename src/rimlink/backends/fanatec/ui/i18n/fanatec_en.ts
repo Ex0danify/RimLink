@@ -136,5 +136,34 @@
     <message id="kindTuningValues"><source></source><translation>Tuning values</translation></message>
     <message id="kindSystemReport"><source></source><translation>System report</translation></message>
     <message id="kindInput"><source></source><translation>Input</translation></message>
+    <message id="kindRevLeds"><source></source><translation>Light the rev LEDs</translation></message>
+    <message id="revLeds"><source></source><translation>Rev LEDs</translation></message>
+    <message id="ledsEnabled"><source></source><translation>Enabled</translation></message>
+    <message id="ledsDisabled"><source></source><translation>Disabled</translation></message>
+    <message id="resetToDefault"><source></source><translation>Reset to Default</translation></message>
+    <message id="ledThresholds"><source></source><translation>Lights</translation></message>
+    <message id="ledThresholdHint"><source></source><translation>Each light comes on when the engine runs faster than this share of its highest revs.</translation></message>
+    <message id="ledColourHint"><source></source><translation>Click a light to choose its colour.</translation></message>
+    <message id="ledSwitchHint"><source></source><translation>Click a light to switch it on or off.</translation></message>
+    <message id="ledStageHint"><source></source><translation>This wheel has one light. It shows the colour of the highest stage reached.</translation></message>
+    <message id="brightness"><source></source><translation>Brightness</translation></message>
+    <message id="rpmFlash"><source></source><translation>RPM Flash</translation></message>
+    <message id="flashOn"><source></source><translation>On</translation></message>
+    <message id="flashOff"><source></source><translation>Off</translation></message>
+    <message id="flashFrom"><source></source><translation>Flash from</translation></message>
+    <message id="flashInterval"><source></source><translation>Interval</translation></message>
+    <message id="milliseconds"><source></source><translation>%1 ms</translation></message>
+    <message id="flashStatic"><source></source><translation>Static</translation></message>
+    <message id="tryLeds"><source></source><translation>Try it on the wheel</translation></message>
+    <message id="fakeRevs"><source></source><translation>Fake revs</translation></message>
+    <message id="testLeds"><source></source><translation>Test LEDs</translation></message>
+    <message id="tryHint"><source></source><translation>The lights cannot follow a game yet. Move the slider to see them react.</translation></message>
+    <message id="ledsNone"><source></source><translation>This steering wheel has no rev LEDs.</translation></message>
+    <message id="ledsUntested"><source></source><translation>Nobody has tested the lights of this steering wheel with RimLink yet. Only continue if you accept that risk.</translation></message>
+    <message id="allowLeds"><source></source><translation>Try anyway</translation></message>
+    <message id="ledsSaveFailed"><source></source><translation>The change could not be saved in the RimLink folder.</translation></message>
+    <message id="ledsWriteFailed"><source></source><translation>The lights could not be reached.</translation></message>
+    <message id="ledNumber"><source></source><translation>Light %1</translation></message>
+    <message id="percentSign"><source></source><translation>%</translation></message>
 </context>
 </TS>

@@ -197,7 +197,7 @@ def test_the_page_works_without_a_device():
         app = QGuiApplication.instance() or QGuiApplication([])
         bridge = ui.Bridge(PAGES)
         engine = ui.load(app, bridge)
-        bridge.open(3)
+        bridge.open([page.title for page in PAGES.pages].index("monitor"))
         rows = [{"t": time.time(), "dir": direction, "hex": VALUES.hex(), "error": error, "kind": kind}
                 for direction, error, kind in (("in", "", "tuningValues"), ("failed", "gone", ""))]
 

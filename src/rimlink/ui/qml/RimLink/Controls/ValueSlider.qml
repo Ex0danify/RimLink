@@ -17,6 +17,7 @@ GridLayout {
     readonly property real shown: hasTop && slider.value > high ? topValue : slider.value
     property real topValue: high
     signal moved(real value)
+    signal dragged(real value)
 
     function submit() {
         if (shown !== value)
@@ -47,7 +48,7 @@ GridLayout {
         snapMode: Slider.SnapAlways
         value: row.position()
         onPressedChanged: if (!pressed) row.submit()
-        onMoved: if (!pressed) row.submit()
+        onMoved: pressed ? row.dragged(row.shown) : row.submit()
         Accessible.name: caption.text
 
         background: Rectangle {
