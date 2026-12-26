@@ -29,3 +29,4 @@ class Pages:
     apply: Callable[[dict, str, dict], None]  # changes the state for one message
     action: Callable[[str, dict], tuple[str, dict]]
     streams: tuple[str, ...] = ()  # topics that go straight to the open page, not into the state
+    moving: tuple[str, ...] = ()  # topics that change all the time, not drawn while another window is in use

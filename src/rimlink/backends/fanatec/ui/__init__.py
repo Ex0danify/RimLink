@@ -30,6 +30,7 @@ PAGES = Pages(
             models.CHANGE, models.TUNING, models.TORQUE, models.TUNING_STATUS, models.REV_LEDS,
             models.MONITOR_STATUS),
     streams=(models.MONITOR,),
+    moving=(models.ANGLE, models.CONTROLS, models.JOYSTICK),
     health=models.HEALTH,
     requests=((models.IN_TOPIC, {"Action": "LoadDeviceList", "Message": "Refresh"}),),
     initial=state.initial,

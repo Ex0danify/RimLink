@@ -84,6 +84,29 @@ def test_tuning_values_reach_the_page():
     assert (now["setup"], now["settings"], now["readOnly"]) == (-1, {}, True)
 
 
+def test_movements_wait_while_another_window_is_in_use():
+    pytest.importorskip("PySide6.QtQuick")
+    from rimlink.ui import app as ui
+
+    bridge, drawn = ui.Bridge(PAGES), []
+    bridge.changed.connect(lambda: drawn.append(bridge.state["angle"]))
+
+    def turn(angle):
+        bridge.apply(models.ANGLE, json.dumps({"a": angle, "ma": 1080}))
+
+    turn(10)
+    bridge.use(False)
+    turn(20)
+    turn(30)
+    assert drawn == [10]
+    bridge.use(True)
+    bridge.use(True)
+    assert drawn == [10, 30]
+    bridge.use(False)
+    bridge.apply(models.DEVICE_INFO, json.dumps({"IsConnected": True}))  # anything else is still shown
+    assert len(drawn) == 3 and bridge.state["connected"]
+
+
 def test_sliders_send_on_release():
     pytest.importorskip("PySide6.QtQuick")
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
