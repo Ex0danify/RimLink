@@ -125,6 +125,11 @@
     <message id="clearView"><source></source><translation>Clear view</translation></message>
     <message id="showInputs"><source></source><translation>Show inputs</translation></message>
     <message id="saveTraffic"><source></source><translation>Save</translation></message>
+    <message id="record"><source></source><translation>Record</translation></message>
+    <message id="stopRecording"><source></source><translation>Stop recording</translation></message>
+    <message id="recordingNow"><source></source><translation>Recording. Press Stop recording to get the file.</translation></message>
+    <message id="notePlaceholder"><source></source><translation>What just happened? For example, the lights flickered</translation></message>
+    <message id="markMoment"><source></source><translation>Mark</translation></message>
     <message id="savedTo"><source></source><translation>Saved to %1</translation></message>
     <message id="saveFailed"><source></source><translation>Could not save: %1</translation></message>
     <message id="noTraffic"><source></source><translation>Nothing sent or received yet.</translation></message>
