@@ -63,7 +63,10 @@ the lights flash and what they show in the pits. They cannot follow a game yet, 
 with a slider for fake revs.
 
 The monitor page shows what RimLink sends to the wheel base and what it answers. If something goes
-wrong, open it and press Save to get a file you can attach to a bug report.
+wrong, open it and press Save to get a file you can attach to a bug report. To catch a problem while
+it happens, press Record, do what causes it, type a note and press Mark when you see it, then press
+Stop recording. `rimlink bundle timeline <file>` lists the actions, the game data and the bytes of
+such a file in order.
 
 ## Help wanted: hardware captures
 
