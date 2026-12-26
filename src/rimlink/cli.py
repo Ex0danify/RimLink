@@ -46,6 +46,9 @@ def parser():
     bun = sub.add_parser("bundle", help="inspect or check a capture bundle")
     bsub = bun.add_subparsers(dest="action", required=True)
     bsub.add_parser("show", help="what is in it").add_argument("file")
+    tim = bsub.add_parser("timeline", help="what happened, in order")
+    tim.add_argument("file")
+    tim.add_argument("--all", action="store_true", help="also repeated inputs and messages to the window")
     chk = bsub.add_parser("check", help="developers: compare with the spec's test vectors")
     chk.add_argument("file")
     chk.add_argument("--spec", required=True, help="spec folder with the vector blocks")
@@ -346,6 +349,13 @@ def main(argv=None):
         from rimlink.core.bundle import Bundle
 
         sys.stdout.write(Bundle.load(args.file).summary())
+        return 0
+    if args.action == "timeline":
+        from rimlink.backends.fanatec.service import timeline
+        from rimlink.core.bundle import Bundle
+
+        for line in timeline.lines(Bundle.load(args.file), args.all):
+            print(line)
         return 0
     return check(args)
 

@@ -18,7 +18,7 @@ PALETTE = ["#%02x%02x%02x" % colour for colour in leds.PALETTE]
 def initial():
     return {"serviceOnline": False, "connected": False, "baseName": "", "firmware": "", "rimName": "",
             "hasAngle": False, "angle": 0, "maxAngle": 0, "noPermission": False,
-            "monitorSaved": "", "monitorFolder": "", "monitorError": "",
+            "monitorSaved": "", "monitorFolder": "", "monitorError": "", "monitorRecording": False,
             "palette": PALETTE, "intervals": list(INTERVALS), "gears": list(GEARS),
              **NO_TUNING, **NO_CONTROLS, **NO_LEDS}
 
@@ -57,7 +57,7 @@ def apply(state, topic, body):
         _apply_tuning(state, body)
     elif topic == models.MONITOR_STATUS:
         state.update(monitorSaved=body.get("Saved") or "", monitorFolder=body.get("Folder") or "",
-                     monitorError=body.get("Error") or "")
+                     monitorError=body.get("Error") or "", monitorRecording=bool(body.get("Recording")))
     elif topic == models.TORQUE:
         state.update(torque=body.get("CurrentMaxTorque") or 0, highTorque=bool(body.get("IsHighTorqueMode")))
     elif topic == models.TUNING_STATUS:

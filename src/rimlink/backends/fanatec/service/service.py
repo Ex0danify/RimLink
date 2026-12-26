@@ -127,6 +127,9 @@ class Service:
         self.denied = False
         self._telemetry = None
         self._sent = {}
+        # why something is sent to the device, for recordings
+        self.cause = ""
+        self._context = self._tuning_cause = "startup"
         self.monitor = Monitor(lambda topic, body: self._publish(topic, body))
 
     def device_added(self, key, device):
@@ -135,21 +138,38 @@ class Service:
             return False
         writable = device.writable and self._send_report is not None
 
-        def send(report):
-            self._send_report(key, report)
+        def send_tuning(report):
+            self._emit(key, report, self._tuning_cause)
 
-        menu = TuningMenu(send, writable)
-        self.base = Base(key, device, menu, RevLeds(send, writable))
+        def send_leds(report):
+            self._emit(key, report, self._led_cause())
+
+        menu = TuningMenu(send_tuning, writable)
+        self.base = Base(key, device, menu, RevLeds(send_leds, writable))
         self.base.leds.follow(self._telemetry)
         if writable:
+            self._tuning_cause = "connected"
             for command in tuning.DESCRIBE:
-                self._send_report(key, command)
+                self._emit(key, command, "connected")
             menu.read()
         self.publish_all()
         return True
 
+    def _emit(self, key, report, cause):
+        self.cause = cause
+        self._send_report(key, report)
+
+    def _led_cause(self):
+        rev_leds = self.base.leds
+        if rev_leds.is_testing:
+            return "RevLedsTest"
+        if not rev_leds.driving.is_idle:
+            return "RevLedsTry"
+        return "telemetry" if rev_leds.is_live else self._context  # what switched them off
+
     def close(self):
         """Hands the lights back before the service ends."""
+        self._context = "shutdown"
         if self.base:
             self.base.leds.follow(None)
             self.base.leds.stop()
@@ -157,6 +177,7 @@ class Service:
     def telemetry(self, telemetry):
         """News from the running game, or None once it is gone."""
         self._telemetry = telemetry
+        self._context = "telemetry"
         if self.base:
             self.base.leds.follow(telemetry)
 
@@ -230,6 +251,7 @@ class Service:
         except (ValueError, KeyError, TypeError):
             log.warning("unreadable message")
             return
+        self._context = str(action)
         if action == "LoadDeviceList":
             self._read_tuning()
             self.publish_all()
@@ -260,13 +282,9 @@ class Service:
             except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
                 log.warning("unusable values for %s", action)
             self._publish_leds()
-        elif action in ("MonitorInputs", "MonitorSave"):
+        elif action.startswith("Monitor"):
             try:
-                values = json.loads(message)
-                if action == "MonitorSave":
-                    self.monitor.save(values["Folder"])
-                else:
-                    self.monitor.show_inputs(bool(values["Show"]))
+                self._monitor_action(action, json.loads(message))
             except (ValueError, KeyError, TypeError, AttributeError):
                 log.warning("unusable values for %s", action)
         elif action in ("ControlName", "ControlForget", "ControlsClear", "ControlsExport"):
@@ -277,6 +295,18 @@ class Service:
             self._publish_controls()
         else:
             log.info("ignored action %s", action)
+
+    def _monitor_action(self, action, values):
+        if action == "MonitorInputs":
+            self.monitor.show_inputs(bool(values["Show"]))
+        elif action == "MonitorSave":
+            self.monitor.save(values["Folder"])
+        elif action == "MonitorRecord":
+            self.monitor.record(values["Folder"])
+        elif action == "MonitorStop":
+            self.monitor.stop()
+        elif action == "MonitorMark":
+            self.monitor.mark(values["Note"])
 
     def _led_action(self, action, values):
         if not self.base:
@@ -342,12 +372,14 @@ class Service:
 
     def _read_tuning(self):
         if self.base and self.base.tuning.report is None:
+            self._tuning_cause = self._context
             self.base.tuning.read()
 
     def _tuning_action(self, action, message):
         if not self.base:
             return
         menu = self.base.tuning
+        self._tuning_cause = action
         if action == "TuningRestore":
             menu.restore()
             return
