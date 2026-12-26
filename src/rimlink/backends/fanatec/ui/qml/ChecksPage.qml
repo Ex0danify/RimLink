@@ -8,7 +8,7 @@ Flickable {
     readonly property bool isWaiting: found.rows.some(row => row.status === "waiting")
     readonly property var names: ({
         mosquitto: qsTrId("checkMosquitto"), driver: qsTrId("checkDriver"), loaded: qsTrId("checkLoaded"),
-        wheel: qsTrId("checkWheel"), access: qsTrId("checkAccess")
+        wheel: qsTrId("checkWheel"), access: qsTrId("checkAccess"), winecarte: qsTrId("checkWinecarte")
     })
     readonly property var notes: ({
         mosquittoMissing: qsTrId("mosquittoMissing"), startFailed: qsTrId("startFailed"),
@@ -17,11 +17,13 @@ Flickable {
         loadedUnsigned: qsTrId("loadedUnsigned"), loadedFailed: qsTrId("loadedFailed"),
         wheelMissing: qsTrId("wheelMissing"), wheelWrongMode: qsTrId("wheelWrongMode"),
         wheelWithoutDriver: qsTrId("wheelWithoutDriver"), accessNoRule: qsTrId("accessNoRule"),
-        accessReplug: qsTrId("accessReplug"), accessOldRule: qsTrId("accessOldRule")
+        accessReplug: qsTrId("accessReplug"), accessOldRule: qsTrId("accessOldRule"),
+        winecarteMissing: qsTrId("winecarteMissing"), winecarteIncomplete: qsTrId("winecarteIncomplete"),
+        winecarteReady: qsTrId("winecarteReady")
     })
     readonly property var looks: ({
         ok: { mark: "✓", color: "#3ddc97" }, waiting: { mark: "…", color: "#8b93a7" },
-        problem: { mark: "!", color: "#ffb454" }
+        problem: { mark: "!", color: "#ffb454" }, optional: { mark: "…", color: "#8b93a7" }
     })
 
     contentHeight: column.implicitHeight

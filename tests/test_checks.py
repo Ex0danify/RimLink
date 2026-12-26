@@ -17,6 +17,8 @@ class Computer:
         self.tools = {"mosquitto", "mosquitto_passwd", "dnf"}
         self.write("lib/modules/%s/modules.dep" % KERNEL, "extra/hid-fanatecff/hid-fanatec.ko.xz: x")
         self.write("etc/udev/rules.d/70-rimlink.rules", checks.RULE.read_text())
+        for name in ("winecarte-run", "wine2linux.exe"):
+            self.write("home/.local/bin/" + name)
         (root / "sys/module/hid_fanatec").mkdir(parents=True)
         self.plug(BASE)
 
@@ -41,7 +43,7 @@ class Computer:
 
     def look(self, error=""):
         found = checks.run(error, self.root, self.kernel, lambda tool, path=None: tool in self.tools,
-                           lambda *_: self.usable)
+                           lambda *_: self.usable, self.root / "home")
         self.ready = found["ready"]
         return {row["name"]: row for row in found["rows"]}
 
@@ -124,6 +126,19 @@ def test_mosquitto(computer):
     assert computer.look("port 1883 is in use")["mosquitto"]["detail"] == "port 1883 is in use"
     computer.tools = {"apt-get"}
     assert "apt install" in computer.look()["mosquitto"]["command"]
+
+
+def test_winecarte_is_optional(computer):
+    folder = computer.root / "home/.local/bin"
+    row = computer.look()["winecarte"]
+    assert (row["status"], row["command"]) == ("ok", "%s/winecarte-run %%command%%" % folder)
+    (folder / "wine2linux.exe").unlink()
+    assert computer.notes() == {"winecarte": ("problem", "winecarteIncomplete")}
+    assert computer.ready
+    (folder / "winecarte-run").unlink()
+    assert computer.notes() == {"winecarte": ("optional", "winecarteMissing")}
+    assert computer.ready
+    assert checks.WINECARTE_SHA256 in computer.look()["winecarte"]["command"]
 
 
 def test_the_rule_comes_before_the_one_that_gives_access():

@@ -6,6 +6,8 @@ import time
 
 from ....core.bus import Bus
 from ....core.devicelog import DeviceLog
+from ....core.telemetry import Feed
+from .... import games
 from .. import sim
 from ..device import hidraw
 from ..protocol import tuning
@@ -18,7 +20,7 @@ log = logging.getLogger(__name__)
 
 
 class Runner:
-    def __init__(self, port, simulate=False, record=None, folder=None, sim_base=None):
+    def __init__(self, port, simulate=False, record=None, folder=None, sim_base=None, sources=None):
         self.events = queue.Queue()
         self.simulate = simulate
         self.sim_base = sim_base
@@ -27,6 +29,8 @@ class Runner:
                        lambda: self.events.put(("connected",)), port,
                        will=(models.HEALTH, {"Status": "offline"}))
         self.service = Service(self._publish, self._send, folder)
+        self.feed = Feed(games.sources() if sources is None else sources,
+                         lambda telemetry: self.events.put(("telemetry", telemetry)))
         self._open = {}  # path -> (number, device)
         self._outboxes = {}  # path -> queue of its writer, None ends it
         self._writers = []
@@ -40,9 +44,11 @@ class Runner:
         thread = threading.Thread(target=self._work, name="service")
         self._threads.append(thread)
         thread.start()
+        self.feed.start()
 
     def stop(self):
         """Returns the path of the recording, if one was made."""
+        self.feed.stop()
         self._stopping.set()
         for thread in self._threads:
             thread.join(2)
@@ -89,6 +95,8 @@ class Runner:
             if self.recorder:
                 self.recorder.message(topic, payload)
             self.service.message(payload)
+        elif kind == "telemetry":
+            self.service.telemetry(*args)
         elif kind == "report":
             path, data, t = args
             number, device = self._open.get(path, (None, None))
