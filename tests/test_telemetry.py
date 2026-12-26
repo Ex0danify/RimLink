@@ -162,8 +162,7 @@ class Wheel:
     @property
     def lit(self):
         self.service.tick()
-        body = [body for topic, body in self.published if topic == models.REV_LEDS][-1]
-        return sum(map(bool, body["Shown"]))
+        return sum(map(bool, models.rev_leds(self.service.base.leds)["Shown"]))
 
 
 @pytest.fixture
@@ -187,6 +186,18 @@ def test_a_game_controls_the_lights_on_every_page(wheel):
     assert wheel.lit == 4
     wheel.play(driving=False)
     assert wheel.lit == 0
+
+
+def test_the_window_only_hears_of_the_lights_while_it_shows_them(wheel):
+    wheel.act("RevLedsChange", Name="live", Value=1)
+    wheel.open("home")
+    wheel.published.clear()
+    wheel.play(rpm=6800)
+    assert wheel.sent and models.REV_LEDS not in dict(wheel.published)
+    wheel.open("revleds")
+    assert sum(map(bool, dict(wheel.published)[models.REV_LEDS]["Shown"])) == 3
+    wheel.play(rpm=8000)
+    assert dict(wheel.published)[models.REV_LEDS] == models.rev_leds(wheel.service.base.leds)
 
 
 def test_the_lights_go_out_once_when_the_game_is_gone(wheel):

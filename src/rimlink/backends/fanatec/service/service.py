@@ -218,7 +218,6 @@ class Service:
                 self.base.tuning.tick()
                 self._publish_tuning()
             self.base.leds.tick()
-            self._publish_leds()
             self.base.rim.expire()
             self._publish_live()
         self.monitor.tick()
@@ -412,6 +411,8 @@ class Service:
             self._send(models.REV_LEDS, models.rev_leds(self.base.leds), force)
 
     def _publish_live(self):
+        if self.page == LED_PAGE:  # a game changes the lights all the time
+            self._publish_leds()
         if self.page in ANGLE_PAGES:
             self._publish_angle()
         if self.page in RIM_PAGES:
