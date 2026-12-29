@@ -5,7 +5,7 @@ import signal
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, QTimer, QTranslator, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QObject, Qt, QTimer, QTranslator, QUrl, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
@@ -32,6 +32,7 @@ class Bridge(QObject):
         self._state = pages.initial()
         self.bus = None
         self._current = 0
+        self._in_use, self._is_outdated = True, False
         self._updater = Updater(self)
         self.received.connect(self.apply)
         self.check()
@@ -108,9 +109,22 @@ class Bridge(QObject):
         self.pages.apply(fresh, topic, body)
         if fresh != self._state:
             self._state = fresh
-            self.changed.emit()
+            if self._in_use or topic not in self.pages.moving:
+                self._show()
+            else:
+                self._is_outdated = True
         if fresh["serviceOnline"] and not was_online and topic == self.pages.health:
             self.request()  # the service came up after us
+
+    def _show(self):
+        self._is_outdated = False
+        self.changed.emit()
+
+    def use(self, in_use):
+        """Drawing every movement behind a game would only cost the game some speed."""
+        self._in_use = in_use
+        if in_use and self._is_outdated:
+            self._show()
 
     @Slot()
     def request(self):
@@ -148,6 +162,7 @@ def run(port, pages, start_error="", simulated=False):
     if start_error or not simulated:
         bridge.open_checks_if_needed()
     engine = load(app, bridge)
+    app.applicationStateChanged.connect(lambda now: bridge.use(now == Qt.ApplicationState.ApplicationActive))
     bridge.updater.restart.connect(lambda: app.exit(RESTART))
     bridge.updater.check()
     topics = (*pages.topics, *pages.streams)

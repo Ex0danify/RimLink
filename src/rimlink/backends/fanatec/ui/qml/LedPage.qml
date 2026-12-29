@@ -160,6 +160,12 @@ Flickable {
                 label: qsTrId("resetToDefault")
                 onClicked: bridge.act("RevLedsReset", {})
             }
+            Choice {
+                objectName: "live"
+                label: qsTrId("liveData")
+                selected: !!page.settings.live
+                onClicked: page.change("live", page.settings.live ? 0 : 1)
+            }
             Item { Layout.fillWidth: true }
             Choice {
                 objectName: "revTab"
@@ -173,6 +179,12 @@ Flickable {
                 selected: page.tab === "pit"
                 onClicked: page.tab = "pit"
             }
+        }
+
+        Hint {
+            visible: page.ready
+            text: !page.settings.live ? qsTrId("liveOff")
+                  : page.now.game ? qsTrId("liveFrom").arg(page.now.game) : qsTrId("liveWaiting")
         }
 
         Card {

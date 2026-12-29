@@ -23,6 +23,10 @@ def parser():
     mon.add_argument("--sim", action="store_true", help="use the built-in virtual base")
     mon.add_argument("--record", metavar="DIR", help="also write a device log bundle to this folder")
     mon.add_argument("--seconds", type=float, help="stop after this time (default: Ctrl+C)")
+    rec = sub.add_parser("record", help="Linux: guided recording of wheel base, steering wheel and pedals")
+    rec.add_argument("--out", default=".", help="folder for the result")
+    rec.add_argument("--parts", help="only these, e.g. rim,pedals (default: ask)")
+    rec.add_argument("--sim", action="store_true", help="use the built-in virtual base")
     sub.add_parser("virtual", help="Linux, root: create a virtual base as a hidraw device")
     run = sub.add_parser("run", help="Linux: start the service and the window")
     run.add_argument("--sim", action="store_true", help="use the built-in virtual base")
@@ -35,11 +39,20 @@ def parser():
     run.add_argument("--no-ui", action="store_true", help="service only, stop with Ctrl+C")
     window = sub.add_parser("ui", help="Linux: open only the window")
     window.add_argument("--port", type=int, default=1883)
+    tel = sub.add_parser("telemetry", help="Linux: show the live data of a running game")
+    tel.add_argument("--seconds", type=float, help="stop after this time (default: Ctrl+C)")
+    fake = sub.add_parser("fakegame", help="Linux: pretend to be a game, to try things without one")
+    fake.add_argument("game", choices=("ac", "forza"))
+    fake.add_argument("--seconds", type=float, default=float("inf"),
+                      help="stop after this time (default: Ctrl+C)")
     sub.add_parser("update", help="Linux: install the latest version")
     sub.add_parser("uninstall", help="Linux: remove RimLink")
     bun = sub.add_parser("bundle", help="inspect or check a capture bundle")
     bsub = bun.add_subparsers(dest="action", required=True)
     bsub.add_parser("show", help="what is in it").add_argument("file")
+    tim = bsub.add_parser("timeline", help="what happened, in order")
+    tim.add_argument("file")
+    tim.add_argument("--all", action="store_true", help="also repeated inputs and messages to the window")
     chk = bsub.add_parser("check", help="developers: compare with the spec's test vectors")
     chk.add_argument("file")
     chk.add_argument("--spec", required=True, help="spec folder with the vector blocks")
@@ -174,6 +187,18 @@ def monitor(args):
     return 0
 
 
+def record(args):
+    from rimlink.backends.fanatec.service import record as recording
+    from rimlink.backends.fanatec.service.guide import PARTS
+
+    parts = [part.strip().lower() for part in args.parts.split(",")] if args.parts else None
+    unknown = sorted(set(parts or ()) - set(PARTS))
+    if unknown:
+        print("unknown part: %s. Choose from %s" % (", ".join(unknown), ", ".join(PARTS)), file=sys.stderr)
+        return 1
+    return recording.record(args.out, parts, args.sim)
+
+
 def run_app(args):
     import time
 
@@ -225,6 +250,53 @@ def run_app(args):
     return status
 
 
+def telemetry(args):
+    import time
+
+    from rimlink import games
+    from rimlink.core.telemetry import Feed
+
+    def show(now):
+        if not now:
+            return "waiting for a game"
+        values = {"driving": now.is_driving, "rpm": now.rpm, "max": now.max_rpm, "gear": now.gear,
+                  "km/h": now.speed, "pits": now.in_pits, "limiter": now.limiter}
+        words = {True: "yes", False: "no", None: "-"}
+        return now.game + "  " + "  ".join(
+            "%s %s" % (name, words[value] if value is None or isinstance(value, bool) else value)
+            for name, value in values.items())
+
+    feed = Feed(games.sources(), lambda _now: None)
+    end = time.monotonic() + args.seconds if args.seconds else float("inf")
+    last = None
+    feed.start()
+    try:
+        while time.monotonic() < end:
+            text = show(feed.current)
+            if text != last:
+                print(text, flush=True)
+                last = text
+            time.sleep(0.2)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        feed.stop()
+    return 0
+
+
+def fake_game(args):
+    from rimlink.games import fake
+
+    try:
+        fake.GAMES[args.game](args.seconds)
+    except FileExistsError as error:
+        print("%s exists already. Is the real game running?" % error.filename, file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
 def restart_if(is_wanted):
     """Replaces this process, so everything it used is free again."""
     if is_wanted:
@@ -274,8 +346,14 @@ def main(argv=None):
         return runner.capture(args)
     if args.command == "monitor":
         return monitor(args)
+    if args.command == "record":
+        return record(args)
     if args.command == "virtual":
         return virtual()
+    if args.command == "telemetry":
+        return telemetry(args)
+    if args.command == "fakegame":
+        return fake_game(args)
     if args.command == "run":
         return run_app(args)
     if args.command in ("update", "uninstall"):
@@ -289,6 +367,13 @@ def main(argv=None):
         from rimlink.core.bundle import Bundle
 
         sys.stdout.write(Bundle.load(args.file).summary())
+        return 0
+    if args.action == "timeline":
+        from rimlink.backends.fanatec.service import timeline
+        from rimlink.core.bundle import Bundle
+
+        for line in timeline.lines(Bundle.load(args.file), args.all):
+            print(line)
         return 0
     return check(args)
 

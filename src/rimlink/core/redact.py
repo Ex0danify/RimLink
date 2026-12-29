@@ -9,6 +9,7 @@ SECRET_KEY = re.compile(r"serial|token|passw|e-?mail|account|licen[cs]e|steam_?i
 NET_KEY = re.compile(r"(^|_)ip(_?address)?$|ipaddress|host_?name", re.I)
 PATTERNS = [
     (re.compile(r"([a-z]:[\\/]+Users[\\/]+)(?!Public\b)[^\\/\"'<>|\r\n]+", re.I), r"\1<user>"),
+    (re.compile(r"(/home/|/run/media/)[^/\\\"'<>|\s]+"), r"\1<user>"),
     (re.compile(r"(vid_0eb7&pid_[0-9a-f]{4}[^#\\/\s\"]*[#\\]+)[^#\\/\s{}\"]+", re.I), r"\1<instance>"),
     (re.compile(r"(serial\w*(?: number)?[\"']?\s*[:=]\s*[\"']?)(?!<)[\w-]{4,}", re.I), r"\1<serial>"),
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "<email>"),

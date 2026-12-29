@@ -20,6 +20,7 @@ TUNING_STATUS = "RL_UI_TuningStatus_GET"  # our own
 REV_LEDS = "RL_UI_RevLeds_GET"  # our own
 MONITOR = "RL_UI_Monitor_GET"  # our own
 MONITOR_STATUS = "RL_UI_MonitorStatus_GET"  # our own
+GUIDE = "RL_UI_Guide_GET"  # our own
 
 DEVICE_KEYS = (
     "Name DeviceID DeviceIDPedals DeviceIDShifter DeviceIDHandBrake WheelBaseType PedalsType ShifterType "
@@ -77,7 +78,7 @@ def driver_version(info):
 def rev_leds(rev_leds):
     layout = rev_leds.layout
     body = {"Blocked": rev_leds.blocked, "Error": rev_leds.error, "Testing": rev_leds.is_testing,
-            "Shown": rev_leds.shown}
+            "Shown": rev_leds.shown, "Game": rev_leds.telemetry.game if rev_leds.telemetry else None}
     if layout:
         body.update(Steps=layout.steps, Lamps=layout.lamps, Choices=layout.choices,
                     HasBrightness=layout.has_brightness, FixedColours=layout.fixed_colours,

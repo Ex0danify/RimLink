@@ -65,7 +65,19 @@ ColumnLayout {
 
     FolderDialog {
         id: folders
-        onAccepted: bridge.act("MonitorSave", { Folder: String(selectedFolder) })
+        property string action: "MonitorSave"
+        function ask(next) {
+            action = next
+            currentFolder = page.now.monitorFolder
+                            || StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
+            open()
+        }
+        onAccepted: bridge.act(action, { Folder: String(selectedFolder) })
+    }
+
+    function mark() {
+        bridge.act("MonitorMark", { Note: note.text })
+        note.clear()
     }
 
     RowLayout {
@@ -95,13 +107,36 @@ ColumnLayout {
         }
         Item { Layout.fillWidth: true }
         Choice {
+            label: page.now.monitorRecording ? qsTrId("stopRecording") : qsTrId("record")
+            selected: page.now.monitorRecording
+            enabled: page.now.serviceOnline
+            onClicked: page.now.monitorRecording ? bridge.act("MonitorStop", {}) : folders.ask("MonitorRecord")
+        }
+        Choice {
             label: qsTrId("saveTraffic")
             enabled: page.now.serviceOnline
-            onClicked: {
-                folders.currentFolder = page.now.monitorFolder
-                                        || StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
-                folders.open()
-            }
+            onClicked: folders.ask("MonitorSave")
+        }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+
+        TextField {
+            id: note
+            Layout.fillWidth: true
+            maximumLength: 500
+            color: "white"
+            placeholderText: qsTrId("notePlaceholder")
+            placeholderTextColor: "#8b93a7"
+            background: Rectangle { color: "#1b1f27"; radius: 8 }
+            onAccepted: page.mark()
+        }
+        Choice {
+            label: qsTrId("markMoment")
+            enabled: page.now.serviceOnline
+            onClicked: page.mark()
         }
     }
 
@@ -112,7 +147,8 @@ ColumnLayout {
         textFormat: Text.PlainText
         color: page.now.monitorError ? "#ff7a7a" : "#c6ccda"
         text: page.now.monitorError ? qsTrId("saveFailed").arg(page.now.monitorError)
-              : page.now.monitorSaved ? qsTrId("savedTo").arg(page.now.monitorSaved) : ""
+              : page.now.monitorSaved ? qsTrId("savedTo").arg(page.now.monitorSaved)
+              : page.now.monitorRecording ? qsTrId("recordingNow") : ""
     }
 
     Rectangle {

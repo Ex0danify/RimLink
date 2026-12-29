@@ -9,12 +9,14 @@ from ....core import hid
 from ....core.files import local_folder
 from ....core.paths import config_dir
 from ..protocol import leds, rims, sysreport, torque, tuning
+from ..protocol.devices import product_name
 from ..sdk.backup import Backups
 from ..sdk.controls import ButtonNames, keys_of, kind_of
 from ..sdk.inputs import HAT_CENTRED, RimInputs
 from ..sdk.leds import LedStore, RevLeds
 from ..sdk.tuning import TuningMenu
 from . import models
+from .guide import Guide
 from .monitor import Monitor
 
 # wheel bases in PC mode; only these three report a rotation range we can use
@@ -125,8 +127,14 @@ class Service:
         self.page = "home"
         self.base = None
         self.denied = False
+        self._telemetry = None
         self._sent = {}
+        # why something is sent to the device, for recordings
+        self.cause = ""
+        self._context = self._tuning_cause = "startup"
         self.monitor = Monitor(lambda topic, body: self._publish(topic, body))
+        self.guide = Guide(self.monitor, self._guide_read)
+        self._attached = {}  # key -> product id, of everything that is read
 
     def device_added(self, key, device):
         """Returns True if this device became the wheel base."""
@@ -134,22 +142,76 @@ class Service:
             return False
         writable = device.writable and self._send_report is not None
 
-        def send(report):
-            self._send_report(key, report)
+        def send_tuning(report):
+            self._emit(key, report, self._tuning_cause)
 
-        menu = TuningMenu(send, writable)
-        self.base = Base(key, device, menu, RevLeds(send, writable))
+        def send_leds(report):
+            self._emit(key, report, self._led_cause())
+
+        menu = TuningMenu(send_tuning, writable)
+        self.base = Base(key, device, menu, RevLeds(send_leds, writable))
+        self.base.leds.follow(self._telemetry)
         if writable:
+            self._tuning_cause = "connected"
             for command in tuning.DESCRIBE:
-                self._send_report(key, command)
+                self._emit(key, command, "connected")
             menu.read()
         self.publish_all()
         return True
 
+    def attached(self, key, pid):
+        """Any Fanatec device that is being read, the wheel base included."""
+        self._attached[key] = pid
+        self._publish_guide()
+
+    def detached(self, key):
+        self._attached.pop(key, None)
+        self._publish_guide()
+
+    def _guide_read(self):
+        if self.base:
+            self._tuning_cause = "GuideDone"
+            self.base.tuning.read()
+
+    def _guide_action(self, action, values):
+        if action == "GuideStart":
+            self.guide.start(local_folder(values["Folder"]), values["Parts"])
+        elif action == "GuideDone":
+            self.guide.done(str(values.get("Note", "")))
+        elif action == "GuideSkip":
+            self.guide.skip(str(values.get("Note", "")))
+        elif action == "GuideStop":
+            self.guide.stop()
+
+    def _publish_guide(self, force=False):
+        devices = [product_name(pid).split(" (")[0] for pid in self._attached.values()]
+        self._send(models.GUIDE, {**self.guide.status(), "Devices": devices}, force)
+
+    def _emit(self, key, report, cause):
+        self.cause = cause
+        self._send_report(key, report)
+
+    def _led_cause(self):
+        rev_leds = self.base.leds
+        if rev_leds.is_testing:
+            return "RevLedsTest"
+        if not rev_leds.driving.is_idle:
+            return "RevLedsTry"
+        return "telemetry" if rev_leds.is_live else self._context  # what switched them off
+
     def close(self):
         """Hands the lights back before the service ends."""
+        self._context = "shutdown"
         if self.base:
+            self.base.leds.follow(None)
             self.base.leds.stop()
+
+    def telemetry(self, telemetry):
+        """News from the running game, or None once it is gone."""
+        self._telemetry = telemetry
+        self._context = "telemetry"
+        if self.base:
+            self.base.leds.follow(telemetry)
 
     def device_removed(self, key):
         if self.base and self.base.key == key:
@@ -209,10 +271,10 @@ class Service:
                 self.base.tuning.tick()
                 self._publish_tuning()
             self.base.leds.tick()
-            self._publish_leds()
             self.base.rim.expire()
             self._publish_live()
         self.monitor.tick()
+        self._publish_guide()  # the monitor page can end a recording too
 
     def message(self, payload):
         """An action from the UI."""
@@ -222,6 +284,7 @@ class Service:
         except (ValueError, KeyError, TypeError):
             log.warning("unreadable message")
             return
+        self._context = str(action)
         if action == "LoadDeviceList":
             self._read_tuning()
             self.publish_all()
@@ -252,13 +315,15 @@ class Service:
             except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
                 log.warning("unusable values for %s", action)
             self._publish_leds()
-        elif action in ("MonitorInputs", "MonitorSave"):
+        elif action.startswith("Guide"):
             try:
-                values = json.loads(message)
-                if action == "MonitorSave":
-                    self.monitor.save(values["Folder"])
-                else:
-                    self.monitor.show_inputs(bool(values["Show"]))
+                self._guide_action(action, json.loads(message))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                log.warning("unusable values for %s", action)
+            self._publish_guide()
+        elif action.startswith("Monitor"):
+            try:
+                self._monitor_action(action, json.loads(message))
             except (ValueError, KeyError, TypeError, AttributeError):
                 log.warning("unusable values for %s", action)
         elif action in ("ControlName", "ControlForget", "ControlsClear", "ControlsExport"):
@@ -269,6 +334,18 @@ class Service:
             self._publish_controls()
         else:
             log.info("ignored action %s", action)
+
+    def _monitor_action(self, action, values):
+        if action == "MonitorInputs":
+            self.monitor.show_inputs(bool(values["Show"]))
+        elif action == "MonitorSave":
+            self.monitor.save(values["Folder"])
+        elif action == "MonitorRecord":
+            self.monitor.record(values["Folder"])
+        elif action == "MonitorStop":
+            self.monitor.stop()
+        elif action == "MonitorMark":
+            self.monitor.mark(values["Note"])
 
     def _led_action(self, action, values):
         if not self.base:
@@ -334,12 +411,14 @@ class Service:
 
     def _read_tuning(self):
         if self.base and self.base.tuning.report is None:
+            self._tuning_cause = self._context
             self.base.tuning.read()
 
     def _tuning_action(self, action, message):
         if not self.base:
             return
         menu = self.base.tuning
+        self._tuning_cause = action
         if action == "TuningRestore":
             menu.restore()
             return
@@ -371,6 +450,7 @@ class Service:
         self._publish_rim(force=True)
         self._publish_tuning(force=True)
         self._publish_leds(force=True)
+        self._publish_guide(force=True)
 
     def _send(self, topic, body, force=False):
         if force or self._sent.get(topic) != body:
@@ -403,6 +483,8 @@ class Service:
             self._send(models.REV_LEDS, models.rev_leds(self.base.leds), force)
 
     def _publish_live(self):
+        if self.page == LED_PAGE:  # a game changes the lights all the time
+            self._publish_leds()
         if self.page in ANGLE_PAGES:
             self._publish_angle()
         if self.page in RIM_PAGES:

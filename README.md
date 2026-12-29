@@ -63,11 +63,22 @@ the lights flash and what they show in the pits. They cannot follow a game yet, 
 with a slider for fake revs.
 
 The monitor page shows what RimLink sends to the wheel base and what it answers. If something goes
-wrong, open it and press Save to get a file you can attach to a bug report.
+wrong, open it and press Save to get a file you can attach to a bug report. To catch a problem while
+it happens, press Record, do what causes it, type a note and press Mark when you see it, then press
+Stop recording. `rimlink bundle timeline <file>` lists the actions, the game data and the bytes of
+such a file in order.
 
 ## Help wanted: hardware captures
 
-If you own Fanatec hardware and still run Windows, the capture tool records what the official
+**On Linux** you can record what your wheel base, steering wheel and pedals report. Open the Record page,
+pick what you have and follow the steps, or run
+
+    rimlink record
+
+It changes no settings on its own and only asks the wheel base to describe itself. Look at the file before
+you attach it to a GitHub issue.
+
+**On Windows**, the capture tool records what the official
 app does while you follow its steps. The tool itself changes nothing, but many steps ask you to
 change settings, so back them up first: see [docs/capture.md](docs/capture.md).
 
