@@ -20,6 +20,7 @@ TUNING_STATUS = "RL_UI_TuningStatus_GET"  # our own
 REV_LEDS = "RL_UI_RevLeds_GET"  # our own
 MONITOR = "RL_UI_Monitor_GET"  # our own
 MONITOR_STATUS = "RL_UI_MonitorStatus_GET"  # our own
+GUIDE = "RL_UI_Guide_GET"  # our own
 
 DEVICE_KEYS = (
     "Name DeviceID DeviceIDPedals DeviceIDShifter DeviceIDHandBrake WheelBaseType PedalsType ShifterType "

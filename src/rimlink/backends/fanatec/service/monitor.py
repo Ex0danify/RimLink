@@ -97,6 +97,27 @@ class Monitor:
         self.traffic.telemetry(telemetry, t)
         self._write("telemetry", telemetry, t)
 
+    def device_removed(self, number):
+        self._devices.pop(number, None)
+        self._last_system.pop(number, None)
+        self._context = {key: value for key, value in self._context.items() if key[0] != number}
+
+    @property
+    def is_recording(self):
+        return self._log is not None
+
+    @property
+    def saved(self):
+        return self._status["Saved"]
+
+    @property
+    def error(self):
+        return self._status["Error"]
+
+    def step(self, step, event, text=""):
+        """A step of a guided recording."""
+        self._write("step", step, event, text)
+
     def mark(self, note):
         note = self._redact.text(str(note).strip()[:NOTE_LENGTH])
         self.traffic.note(note)
@@ -144,17 +165,23 @@ class Monitor:
         self._publish_status()
 
     def record(self, folder_url):
-        folder = local_folder(folder_url)
+        self.record_in(local_folder(folder_url))
+
+    def record_in(self, folder):
+        """Returns False if the folder cannot be written."""
         try:
             self.start_recording(folder)
-            self._status.update(Folder=folder.as_uri())
+            self._status.update(Folder=folder.resolve().as_uri())
         except OSError as error:
             self._fail(error)
         self._publish_status()
+        return self.is_recording
 
     def stop(self):
-        self.stop_recording()
+        """Returns the path of the bundle, or None."""
+        path = self.stop_recording()
         self._publish_status()
+        return path
 
     def start_recording(self, folder):
         """Raises OSError if the folder cannot be written."""

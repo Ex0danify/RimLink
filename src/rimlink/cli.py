@@ -23,6 +23,10 @@ def parser():
     mon.add_argument("--sim", action="store_true", help="use the built-in virtual base")
     mon.add_argument("--record", metavar="DIR", help="also write a device log bundle to this folder")
     mon.add_argument("--seconds", type=float, help="stop after this time (default: Ctrl+C)")
+    rec = sub.add_parser("record", help="Linux: guided recording of wheel base, steering wheel and pedals")
+    rec.add_argument("--out", default=".", help="folder for the result")
+    rec.add_argument("--parts", help="only these, e.g. rim,pedals (default: ask)")
+    rec.add_argument("--sim", action="store_true", help="use the built-in virtual base")
     sub.add_parser("virtual", help="Linux, root: create a virtual base as a hidraw device")
     run = sub.add_parser("run", help="Linux: start the service and the window")
     run.add_argument("--sim", action="store_true", help="use the built-in virtual base")
@@ -183,6 +187,18 @@ def monitor(args):
     return 0
 
 
+def record(args):
+    from rimlink.backends.fanatec.service import record as recording
+    from rimlink.backends.fanatec.service.guide import PARTS
+
+    parts = [part.strip().lower() for part in args.parts.split(",")] if args.parts else None
+    unknown = sorted(set(parts or ()) - set(PARTS))
+    if unknown:
+        print("unknown part: %s. Choose from %s" % (", ".join(unknown), ", ".join(PARTS)), file=sys.stderr)
+        return 1
+    return recording.record(args.out, parts, args.sim)
+
+
 def run_app(args):
     import time
 
@@ -330,6 +346,8 @@ def main(argv=None):
         return runner.capture(args)
     if args.command == "monitor":
         return monitor(args)
+    if args.command == "record":
+        return record(args)
     if args.command == "virtual":
         return virtual()
     if args.command == "telemetry":

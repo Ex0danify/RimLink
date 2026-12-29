@@ -9,12 +9,14 @@ from ....core import hid
 from ....core.files import local_folder
 from ....core.paths import config_dir
 from ..protocol import leds, rims, sysreport, torque, tuning
+from ..protocol.devices import product_name
 from ..sdk.backup import Backups
 from ..sdk.controls import ButtonNames, keys_of, kind_of
 from ..sdk.inputs import HAT_CENTRED, RimInputs
 from ..sdk.leds import LedStore, RevLeds
 from ..sdk.tuning import TuningMenu
 from . import models
+from .guide import Guide
 from .monitor import Monitor
 
 # wheel bases in PC mode; only these three report a rotation range we can use
@@ -131,6 +133,8 @@ class Service:
         self.cause = ""
         self._context = self._tuning_cause = "startup"
         self.monitor = Monitor(lambda topic, body: self._publish(topic, body))
+        self.guide = Guide(self.monitor, self._guide_read)
+        self._attached = {}  # key -> product id, of everything that is read
 
     def device_added(self, key, device):
         """Returns True if this device became the wheel base."""
@@ -154,6 +158,34 @@ class Service:
             menu.read()
         self.publish_all()
         return True
+
+    def attached(self, key, pid):
+        """Any Fanatec device that is being read, the wheel base included."""
+        self._attached[key] = pid
+        self._publish_guide()
+
+    def detached(self, key):
+        self._attached.pop(key, None)
+        self._publish_guide()
+
+    def _guide_read(self):
+        if self.base:
+            self._tuning_cause = "GuideDone"
+            self.base.tuning.read()
+
+    def _guide_action(self, action, values):
+        if action == "GuideStart":
+            self.guide.start(local_folder(values["Folder"]), values["Parts"])
+        elif action == "GuideDone":
+            self.guide.done(str(values.get("Note", "")))
+        elif action == "GuideSkip":
+            self.guide.skip(str(values.get("Note", "")))
+        elif action == "GuideStop":
+            self.guide.stop()
+
+    def _publish_guide(self, force=False):
+        devices = [product_name(pid).split(" (")[0] for pid in self._attached.values()]
+        self._send(models.GUIDE, {**self.guide.status(), "Devices": devices}, force)
 
     def _emit(self, key, report, cause):
         self.cause = cause
@@ -242,6 +274,7 @@ class Service:
             self.base.rim.expire()
             self._publish_live()
         self.monitor.tick()
+        self._publish_guide()  # the monitor page can end a recording too
 
     def message(self, payload):
         """An action from the UI."""
@@ -282,6 +315,12 @@ class Service:
             except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
                 log.warning("unusable values for %s", action)
             self._publish_leds()
+        elif action.startswith("Guide"):
+            try:
+                self._guide_action(action, json.loads(message))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                log.warning("unusable values for %s", action)
+            self._publish_guide()
         elif action.startswith("Monitor"):
             try:
                 self._monitor_action(action, json.loads(message))
@@ -411,6 +450,7 @@ class Service:
         self._publish_rim(force=True)
         self._publish_tuning(force=True)
         self._publish_leds(force=True)
+        self._publish_guide(force=True)
 
     def _send(self, topic, body, force=False):
         if force or self._sent.get(topic) != body:

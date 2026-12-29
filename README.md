@@ -70,7 +70,15 @@ such a file in order.
 
 ## Help wanted: hardware captures
 
-If you own Fanatec hardware and still run Windows, the capture tool records what the official
+**On Linux** you can record what your wheel base, steering wheel and pedals report. Open the Record page,
+pick what you have and follow the steps, or run
+
+    rimlink record
+
+It changes no settings on its own and only asks the wheel base to describe itself. Look at the file before
+you attach it to a GitHub issue.
+
+**On Windows**, the capture tool records what the official
 app does while you follow its steps. The tool itself changes nothing, but many steps ask you to
 change settings, so back them up first: see [docs/capture.md](docs/capture.md).
 

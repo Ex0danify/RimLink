@@ -43,6 +43,13 @@ def note_row(text, t=None):
     return {"t": _now(t), "note": text}
 
 
+def step_row(step, event, text="", t=None):
+    row = {"t": _now(t), "step": step, "event": event}
+    if text:
+        row["text"] = text
+    return row
+
+
 def device_entry(info, descriptor):
     return {"pid": "0x%04x" % info.pid, "virtual": info.virtual, "report_descriptor": descriptor.hex()}
 
@@ -83,6 +90,9 @@ class DeviceLog:
     def note(self, text, t=None):
         self.write(note_row(text, t))
 
+    def step(self, step, event, text="", t=None):
+        self.write(step_row(step, event, text, t))
+
     def device(self, number, info, descriptor):
         entry = device_entry(info, descriptor)
         self._devices[str(number)] = entry
@@ -105,7 +115,7 @@ class DeviceLog:
         """Returns the path of the bundle."""
         self._file.close()
         bundle = Bundle(manifest(self._devices, about, skipped_repeats=self._repeats),
-                        hid=self._recorded("dir"), mqtt=self._recorded("topic"),
+                        steps=self._recorded("step"), hid=self._recorded("dir"), mqtt=self._recorded("topic"),
                         telemetry=self._recorded("telemetry"), notes=self._recorded("note"))
         path = bundle.save(self.path.with_suffix(".zip"))
         self.path.unlink()  # everything is in the bundle now

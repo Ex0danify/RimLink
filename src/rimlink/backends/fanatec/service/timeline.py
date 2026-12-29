@@ -63,6 +63,8 @@ def lines(bundle, everything=False):
     """With everything, also repeated inputs and the messages to the window."""
     reports = _Reports(bundle.manifest.get("devices", {}))
     found = [(row["t"], "NOTE", row["note"]) for row in bundle.notes]
+    found += [(row["t"], "STEP", " ".join(filter(None, (row["step"], row["event"], row.get("text")))))
+              for row in bundle.steps]
     found += [(row["t"], "GAME", _game(row["telemetry"])) for row in bundle.telemetry]
     for row in bundle.mqtt:
         if row["topic"] == models.IN_TOPIC:

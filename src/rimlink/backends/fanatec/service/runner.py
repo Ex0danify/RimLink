@@ -10,7 +10,7 @@ from .... import games
 from .. import sim
 from ..device import hidraw
 from . import models
-from .service import Service
+from .service import BASE_PIDS, Service
 
 SCAN_EVERY = 1.0  # seconds between looks for new devices
 WRITE_GAP = 0.001  # seconds between two reports to a device
@@ -114,8 +114,11 @@ class Runner:
             path = args[0]
             entry = self._open.pop(path, None)
             if entry:
-                self._outboxes.pop(path).put(None)
+                if path in self._outboxes:
+                    self._outboxes.pop(path).put(None)
                 entry[1].close()
+                self.service.monitor.device_removed(entry[0])
+                self.service.detached(path)
                 self.service.device_removed(path)
 
     def _scan(self):
@@ -126,15 +129,20 @@ class Runner:
         for device in filter(None, found):
             path = device.info.path
             outbox = self._outboxes[path] = queue.Queue()
-            if not self.service.device_added(path, device):
+            is_base = self.service.device_added(path, device)
+            if not is_base:
                 del self._outboxes[path]
-                device.close()
-                continue
+                if device.info.pid in BASE_PIDS:  # a second base, it may take over later
+                    device.close()
+                    continue
             self._numbers += 1
             self._open[path] = (self._numbers, device)
             self.service.monitor.device(self._numbers, device.info, device.descriptor)
+            self.service.attached(path, device.info.pid)
             reader = threading.Thread(target=self._read, args=(path, device), name="reader", daemon=True)
             reader.start()
+            if not is_base:  # pedals and the like are only listened to
+                continue
             writer = threading.Thread(target=self._write, args=(path, device, outbox), name="writer",
                                       daemon=True)
             self._writers.append(writer)

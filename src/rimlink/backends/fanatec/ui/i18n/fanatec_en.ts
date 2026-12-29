@@ -199,5 +199,19 @@
     <message id="pitLimiter"><source></source><translation>Pit Limiter</translation></message>
     <message id="pitlaneHint"><source></source><translation>These lights show up while the car is in the pits.</translation></message>
     <message id="pitLimiterHint"><source></source><translation>These lights show up while the pit limiter holds the speed down.</translation></message>
+    <message id="guide"><source></source><translation>Record</translation></message>
+    <message id="guideIntro"><source></source><translation>Saves what your hardware reports while you follow the steps. It helps us support wheels and pedals we do not have. Look at the file before you share it.</translation></message>
+    <message id="guideFound"><source></source><translation>Found: %1</translation></message>
+    <message id="guideNothing"><source></source><translation>No Fanatec device found yet.</translation></message>
+    <message id="partBase"><source></source><translation>Wheel base</translation></message>
+    <message id="partRim"><source></source><translation>Steering wheel</translation></message>
+    <message id="partPedals"><source></source><translation>Pedals</translation></message>
+    <message id="guideStart"><source></source><translation>Start</translation></message>
+    <message id="guideBusy"><source></source><translation>The monitor page is recording. Stop that first.</translation></message>
+    <message id="guideStep"><source></source><translation>Step %1 of %2</translation></message>
+    <message id="guideDone"><source></source><translation>Done</translation></message>
+    <message id="guideSkip"><source></source><translation>Skip</translation></message>
+    <message id="guideStop"><source></source><translation>Finish and save</translation></message>
+    <message id="guideNote"><source></source><translation>Note, for example a name or what is printed on the buttons</translation></message>
 </context>
 </TS>

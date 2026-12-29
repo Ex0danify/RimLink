@@ -19,6 +19,8 @@ def initial():
     return {"serviceOnline": False, "connected": False, "baseName": "", "firmware": "", "rimName": "",
             "hasAngle": False, "angle": 0, "maxAngle": 0, "noPermission": False,
             "monitorSaved": "", "monitorFolder": "", "monitorError": "", "monitorRecording": False,
+            "guideRunning": False, "guidePart": "", "guideText": "", "guideNumber": 0, "guideTotal": 0,
+            "guideDevices": [],
             "palette": PALETTE, "intervals": list(INTERVALS), "gears": list(GEARS),
              **NO_TUNING, **NO_CONTROLS, **NO_LEDS}
 
@@ -58,6 +60,10 @@ def apply(state, topic, body):
     elif topic == models.MONITOR_STATUS:
         state.update(monitorSaved=body.get("Saved") or "", monitorFolder=body.get("Folder") or "",
                      monitorError=body.get("Error") or "", monitorRecording=bool(body.get("Recording")))
+    elif topic == models.GUIDE:
+        state.update(guideRunning=bool(body.get("Running")), guidePart=body.get("Part") or "",
+                     guideText=body.get("Text") or "", guideNumber=body.get("Number") or 0,
+                     guideTotal=body.get("Total") or 0, guideDevices=body.get("Devices") or [])
     elif topic == models.TORQUE:
         state.update(torque=body.get("CurrentMaxTorque") or 0, highTorque=bool(body.get("IsHighTorqueMode")))
     elif topic == models.TUNING_STATUS:
