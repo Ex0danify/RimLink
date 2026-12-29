@@ -40,7 +40,10 @@ def _items(descriptor):
 
 def _variables(glob, usages, at):
     """The fields of one variable input item that starts at bit `at`."""
-    for n in range(glob["count"]):
+    count = glob["count"]
+    if glob["page"] == BUTTON_PAGE:  # Fanatec puts other data in the bits after the last button
+        count = min(count, len(usages))
+    for n in range(count):
         usage = usages[min(n, len(usages) - 1)]  # the last usage repeats
         yield Field(usage >> 16 or glob["page"], usage & 0xFFFF, at + n * glob["size"], glob["size"],
                     glob["min"] < 0)

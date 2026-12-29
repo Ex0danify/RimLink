@@ -23,6 +23,20 @@ def test_descriptor_padding_signed_and_report_ids():
     assert [f.read(report) for f in fields] == [1, 0, 1, -1]
 
 
+def test_bits_after_the_last_button_are_not_buttons():
+    # the hat and button part of what a CSL DD describes, 108 buttons in 124 bits
+    fields = hid.input_fields(bytes.fromhex(
+        "05010904a10185010939150025073500463b0165147504950181026500"
+        "2501450105091901296c7501957c8102c0"))[1]
+    buttons = [f for f in fields if f.page == hid.BUTTON_PAGE]
+    assert [f.usage for f in buttons] == list(range(1, 109))
+    at_rest = bytes.fromhex("0108000000000000000000000000000001")  # ends with the motor firmware
+    assert not any(f.read(at_rest) for f in buttons)
+    last = bytearray(at_rest)
+    last[14] = 0x80
+    assert [f.usage for f in buttons if f.read(last)] == [108]
+
+
 def test_virtual_base_is_decoded():
     base = sim.SimBase()
     dev = sim.SimTransport(base)
